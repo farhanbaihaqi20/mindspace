@@ -1,10 +1,31 @@
 import * as React from "react";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
+import { getAuthenticatedSession } from "@/lib/auth/session";
+
+async function AuthenticatedContentShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await getAuthenticatedSession();
+
+  if (!session) {
+    redirect("/login");
+  }
+
+  return <AppShell role="content-manager">{children}</AppShell>;
+}
 
 export default function ContentManagerLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <AppShell role="content-manager">{children}</AppShell>;
+  return (
+    <Suspense fallback={<div className="min-h-screen w-full bg-background" />}>
+      <AuthenticatedContentShell>{children}</AuthenticatedContentShell>
+    </Suspense>
+  );
 }

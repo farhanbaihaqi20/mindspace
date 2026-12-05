@@ -1,10 +1,59 @@
 import * as React from "react";
+import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { AppShell } from "@/components/layout/app-shell";
+import { getAuthenticatedSession } from "@/lib/auth/session";
+
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "MS";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+async function AuthenticatedStudentShell({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await getAuthenticatedSession();
+
+  if (!session) {
+    redirect("/login");
+  }
+
+  if (!session.profile?.onboarding_completed) {
+    redirect("/onboarding");
+  }
+
+  const displayName =
+    session.profile.display_name?.trim() ||
+    (typeof session.user.user_metadata?.display_name === "string"
+      ? session.user.user_metadata.display_name.trim()
+      : "") ||
+    session.user.email?.split("@")[0] ||
+    "Mahasiswa";
+
+  return (
+    <AppShell
+      role="student"
+      userName={displayName}
+      userInitials={getInitials(displayName)}
+      timezoneLabel={session.profile.timezone || "Asia/Jakarta"}
+    >
+      {children}
+    </AppShell>
+  );
+}
 
 export default function StudentAppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <AppShell role="student">{children}</AppShell>;
+  return (
+    <Suspense fallback={<div className="min-h-screen w-full bg-background" />}>
+      <AuthenticatedStudentShell>{children}</AuthenticatedStudentShell>
+    </Suspense>
+  );
 }

@@ -16,7 +16,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 | --- | --- | --- |
 | S0 | Fondasi proyek dan design system | selesai |
 | S1 | Skema data, RLS, dan kontrak dasar | selesai |
-| S2 | Authentication dan proteksi route | belum |
+| S2 | Authentication dan proteksi route | selesai |
 | S3 | Onboarding dan profil dasar | belum |
 | S4 | Task Management | belum |
 | S5 | Daily Check-in | belum |
@@ -33,7 +33,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 
 ## Slice Berikutnya
 
-S2 — Authentication dan proteksi route. Prasyarat S0 dan S1 sudah terpenuhi.
+S3 — Onboarding dan profil dasar. Prasyarat S0, S1, S2, dan keputusan bentuk JSON `active_hours` sudah terpenuhi.
 
 ## Gerbang Keputusan yang Menunggu
 
@@ -76,6 +76,15 @@ Satu entri per sesi kerja, format tetap. Tulis agent/harness apa adanya supaya r
 - Verifikasi yang dijalankan dan hasilnya: `supabase db push --yes` menerapkan kedua migrasi ke `lpbcsadybanzljknefql`; `supabase migration list` mengonfirmasi `20261205000001` dan `20261205000002` sinkron lokal dan remote; query `pg_tables` mengonfirmasi 10 tabel ada di schema `public` dengan `rowsecurity = true` semua; query `pg_policies` mengonfirmasi 29 policy RLS aktif; query `pg_type`/`pg_enum` mengonfirmasi 13 enum; transaksi uji isolasi dua user (rolled back) membuktikan seluruh 17 kasus uji `passed: true` (User B tidak bisa `SELECT`/`UPDATE`/`INSERT` data User A di semua 9 tabel personal maupun `schedule_items` via parent, hanya melihat `resources` berstatus `published`, dan `active_hours` menolak `end <= start`); `npm run typecheck` lolos (0 error); `npm run lint` lolos (0 error, 0 warning).
 - Keputusan/asumsi yang diambil: (1) Keputusan gerbang pemilik proyek untuk `active_hours` (`{"start":"HH:mm","end":"HH:mm"}`, satu jendela aktif harian, timezone mengikuti `profiles.timezone`, validasi `end > start`) dikunci pada `is_valid_active_hours(jsonb)` dan `profiles` CHECK constraint; (2) `schedule_items.item_type` memakai enum `focus`, `break`, `general` (CON-16) dan `availability_blocks.source` dibiarkan `text nullable` sesuai PRD 11.3; (3) Tidak ada baris seed yang dimasukkan ke `resources` karena PRD/Framework belum memuat data kontak/artikel terverifikasi (dan mengarang kontak/owner/`verified_at` dilarang PRD R-09/CON-17); (4) Hak akses tabel `anon` dan `authenticated` diatur secara eksplisit (least-privilege via `20261205000002_rls_table_grants.sql`) karena pembuatan tabel via CLI tidak otomatis memberi `GRANT SELECT/INSERT/UPDATE` ke `authenticated` dan `anon`.
 - Sisa pekerjaan dan catatan handoff: S1 selesai. Lanjutkan ke S2 (Authentication dan proteksi route).
+
+### 2026-12-05 — Slice S2 (Authentication dan proteksi route)
+- Agent: Antigravity (Gemini 4 Hydrogen High)
+- Slice: S2 — Authentication dan proteksi route
+- Dikerjakan: Memasang `react-hook-form`, `zod`, dan `@hookform/resolvers`; membangun skema validasi Zod bersama (`src/lib/auth/schemas.ts`), helper session & profile (`src/lib/auth/session.ts`), dan Server Actions `registerAction`, `loginAction`, `logoutAction` (`src/lib/auth/actions.ts`) memakai `@supabase/ssr`; membuat `src/proxy.ts` (konvensi Next.js 16) dan guard server pada `(app)/layout.tsx`, `(content)/layout.tsx`, `onboarding/page.tsx`, dan `(auth)/layout.tsx` agar route privat tanpa session tertolak ke `/login` tanpa mengirim data privat, user yang sudah login pada `/login` atau `/register` diarahkan sesuai `profiles.onboarding_completed`, dan `onboarding_completed = false` diarahkan ke `/onboarding`; mengisi UI `/register` (`RegisterForm`) dan `/login` (`LoginForm`) mengikuti frame Figma `7:2`/`7:229` dan `7:1159`/`7:1192` dengan `AuthShell`, komponen bersama S0, toggle visibilitas sandi, catatan inline `"Lupa kata sandi?"`, serta tombol `Keluar` di `Header` dan `/onboarding`.
+- File diubah/dibuat: `package.json`, `package-lock.json`, `src/lib/auth/{schemas,session,actions}.ts`, `src/proxy.ts`, `src/features/auth/components/{register-form,login-form}.tsx`, `src/components/layout/{auth-shell,app-header,app-shell}.tsx`, `src/app/(auth)/{layout,login/page,register/page}.tsx`, `src/app/(app)/layout.tsx`, `src/app/(content)/layout.tsx`, `src/app/onboarding/page.tsx`, `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: `npm run typecheck` lolos (`0` error); `npm run lint` lolos (`0` error, `0` warning); `npm run build` lolos (termasuk `ƒ Proxy (Middleware)` dan Partial Prerender pada route auth/app/onboarding); pencarian regex hex mentah di `src/` di luar `globals.css` menghasilkan `0` temuan; pemeriksaan `/auth/v1/settings` mengonfirmasi `mailer_autoconfirm: true`; perbandingan visual `/login` dan `/register` di Desktop (`1440x1024`) dan Mobile (`390x844`) selaras dengan frame Figma `7:1159`, `7:1192`, `7:2`, dan `7:229` tanpa horizontal overflow; uji E2E browser membuktikan validasi Zod client, register akun baru (`nadia.s2verify.1902@example.com`) → masuk `/onboarding`, query `auth.users JOIN public.profiles` di Supabase mengonfirmasi baris `profiles` tercipta dengan `ids_match: true` dan `onboarding_completed: false`, akses `/login`/`/register`/`/dashboard` saat `onboarding_completed = false` diarahkan ke `/onboarding`, klik `Keluar` mengakhiri session → `/login`, buka `/dashboard` saat logout tertolak ke `/login` tanpa data privat, login salah sandi mempertahankan email dengan pesan aman, dan login benar → `/onboarding` (akun uji sintetis kemudian dibersihkan dari `auth.users`).
+- Keputusan/asumsi yang diambil: (1) Keputusan Opsi A pemilik proyek: Confirm email dimatikan pada Supabase Dashboard (`mailer_autoconfirm: true`) sehingga `signUp()` langsung mengeluarkan `session` dan Server Action `registerAction` dapat membuat row `profiles` di bawah RLS S1 tanpa mengubah skema S1; (2) [Asumsi] aturan kata sandi pada `registerSchema` ditetapkan minimal 8 karakter dengan kombinasi minimal 1 huruf dan 1 angka mengikuti teks bantuan pada frame Figma Register (`7:2`); (3) [Asumsi] kotak persetujuan pemahaman non-diagnosis pada frame Figma `7:2` dijadikan wajib (`consent === true`) untuk registrasi; (4) `"Lupa kata sandi?"` pada `/login` menampilkan catatan inline jujur bahwa fitur reset kata sandi mandiri belum tersedia (tanpa membuat alur reset baru).
+- Sisa pekerjaan dan catatan handoff: S2 selesai. Lanjutkan ke S3 (Onboarding dan profil dasar).
 
 ## Usulan Fitur di Luar Roadmap
 

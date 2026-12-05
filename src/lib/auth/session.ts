@@ -1,0 +1,41 @@
+import "server-only";
+
+import type { User } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+import type { ProfileRow } from "@/types/database";
+
+export type AuthenticatedSession = {
+  user: User;
+  profile: ProfileRow | null;
+};
+
+export function getPostAuthRedirectPath(
+  profile: Pick<ProfileRow, "onboarding_completed"> | null,
+): "/dashboard" | "/onboarding" {
+  return profile?.onboarding_completed ? "/dashboard" : "/onboarding";
+}
+
+export async function getAuthenticatedSession(): Promise<AuthenticatedSession | null> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    return null;
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select(
+      "id, display_name, timezone, focus_preference, active_hours, onboarding_completed, created_at, updated_at",
+    )
+    .eq("id", user.id)
+    .maybeSingle<ProfileRow>();
+
+  return {
+    user,
+    profile: profile ?? null,
+  };
+}

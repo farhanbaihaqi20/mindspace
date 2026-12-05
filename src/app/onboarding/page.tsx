@@ -1,9 +1,31 @@
+import { Suspense } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { redirect } from "next/navigation";
+import { logoutAction } from "@/lib/auth/actions";
+import { getAuthenticatedSession } from "@/lib/auth/session";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
 
-export default function OnboardingPage() {
+async function OnboardingGate() {
+  const session = await getAuthenticatedSession();
+
+  if (!session) {
+    redirect("/login");
+  }
+
+  if (session.profile?.onboarding_completed) {
+    redirect("/dashboard");
+  }
+
+  const displayName =
+    session.profile?.display_name?.trim() ||
+    (typeof session.user.user_metadata?.display_name === "string"
+      ? session.user.user_metadata.display_name.trim()
+      : "") ||
+    "Mahasiswa";
+
   return (
     <div className="flex min-h-screen w-full flex-col bg-background px-4 py-6 lg:px-8 lg:py-8">
       <header className="mx-auto flex w-full max-w-[1024px] items-center justify-between gap-4">
@@ -13,12 +35,12 @@ export default function OnboardingPage() {
           </span>
           <Pill variant="tint">Onboarding</Pill>
         </div>
-        <Link
-          href="/dashboard"
-          className="text-[14px] leading-5 font-medium text-muted hover:text-ink"
-        >
-          Lewati untuk sekarang
-        </Link>
+        <form action={logoutAction}>
+          <Button type="submit" variant="outline" size="sm" className="h-9 px-3">
+            <MaterialIcon name="logout" size={18} />
+            <span>Keluar</span>
+          </Button>
+        </form>
       </header>
 
       <main className="mx-auto my-8 flex w-full max-w-[720px] flex-1 items-center justify-center">
@@ -35,7 +57,7 @@ export default function OnboardingPage() {
             </div>
             <div className="flex flex-col gap-1">
               <h1 className="text-[22px] leading-7 font-semibold text-ink">
-                Kenali ritme harianmu
+                Halo, {displayName}! Kenali ritme harianmu
               </h1>
               <p className="text-[14px] leading-[22px] text-muted">
                 Pengaturan zona waktu, preferensi fokus, dan jam aktif untuk planner.
@@ -48,5 +70,13 @@ export default function OnboardingPage() {
         </Card>
       </main>
     </div>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen w-full bg-background" />}>
+      <OnboardingGate />
+    </Suspense>
   );
 }

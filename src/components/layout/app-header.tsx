@@ -1,3 +1,6 @@
+import { logoutAction } from "@/lib/auth/actions";
+import { Button } from "@/components/ui/button";
+import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
 
 type HeaderProps = {
@@ -7,15 +10,17 @@ type HeaderProps = {
   userInitials?: string;
   compactDateLabel?: string;
   mode?: "student" | "content-manager";
+  showLogout?: boolean;
 };
 
 export function Header({
   dateLabel = "Sabtu, 5 Des 2026",
-  timezoneLabel = "Asia/Jakarta · WIB",
+  timezoneLabel = "Asia/Jakarta",
   userName = "Mahasiswa",
   userInitials = "MS",
-  compactDateLabel = "Sab, 5 Des · WIB",
+  compactDateLabel = "Sab, 5 Des",
   mode = "student",
+  showLogout = true,
 }: HeaderProps) {
   const isContentManager = mode === "content-manager";
 
@@ -29,7 +34,7 @@ export function Header({
           </p>
           {!isContentManager ? <Pill>{timezoneLabel}</Pill> : null}
         </div>
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end gap-2">
           {isContentManager ? (
             <Pill variant="tint">Akses Check-in Pribadi: Diblokir</Pill>
           ) : (
@@ -42,6 +47,19 @@ export function Header({
               </span>
             </div>
           )}
+          {showLogout ? (
+            <form action={logoutAction}>
+              <Button
+                type="submit"
+                variant="outline"
+                size="sm"
+                className="h-9 px-3"
+              >
+                <MaterialIcon name="logout" size={18} />
+                <span>Keluar</span>
+              </Button>
+            </form>
+          ) : null}
         </div>
       </div>
 
@@ -52,11 +70,28 @@ export function Header({
             MindSpace
           </span>
           <span className="text-[12px] leading-4 font-medium tracking-[0.12px] text-muted">
-            {isContentManager ? "Content Manager" : compactDateLabel}
+            {isContentManager
+              ? "Content Manager"
+              : `${compactDateLabel} · ${timezoneLabel}`}
           </span>
         </div>
-        <div className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-tint text-[12px] leading-4 font-medium text-primary">
-          {isContentManager ? "CM" : userInitials}
+        <div className="flex items-center gap-2">
+          <div className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-tint text-[12px] leading-4 font-medium text-primary">
+            {isContentManager ? "CM" : userInitials}
+          </div>
+          {showLogout ? (
+            <form action={logoutAction}>
+              <Button
+                type="submit"
+                variant="outline"
+                size="icon"
+                aria-label="Keluar"
+                title="Keluar"
+              >
+                <MaterialIcon name="logout" size={20} />
+              </Button>
+            </form>
+          ) : null}
         </div>
       </div>
     </header>
