@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+:root {
+  /* MindSpace Core Tokens (docs/DESIGN.md) */
+  --ms-background: #f5f3ec;
+  --ms-surface: #fffdf8;
+  --ms-primary: #355b49;
+  --ms-ink: #25382f;
+  --ms-muted: #5d6b62;
+  --ms-border: #d9e0d5;
+  --ms-tint: #e3eadf;
+  --ms-danger: #8f4e38;
+  --ms-accent: #b86f56;
+  --ms-sand: #e7d7c2;
+  --ms-white: #ffffff;
+
+  /* Semantic mappings */
+  --background: var(--ms-background);
+  --foreground: var(--ms-ink);
+  --card: var(--ms-surface);
+  --card-foreground: var(--ms-ink);
+  --popover: var(--ms-surface);
+  --popover-foreground: var(--ms-ink);
+  --primary: var(--ms-primary);
+  --primary-foreground: var(--ms-white);
+  --secondary: var(--ms-background);
+  --secondary-foreground: var(--ms-ink);
+  --muted: var(--ms-muted);
+  --muted-foreground: var(--ms-muted);
+  --accent: var(--ms-accent);
+  --accent-foreground: var(--ms-white);
+  --destructive: var(--ms-danger);
+  --destructive-foreground: var(--ms-white);
+  --border: var(--ms-border);
+  --input: var(--ms-border);
+  --ring: var(--ms-primary);
+  --radius: 12px;
+
+  --sidebar: var(--ms-surface);
+  --sidebar-foreground: var(--ms-ink);
+  --sidebar-primary: var(--ms-primary);
+  --sidebar-primary-foreground: var(--ms-white);
+  --sidebar-accent: var(--ms-tint);
+  --sidebar-accent-foreground: var(--ms-ink);
+  --sidebar-border: var(--ms-border);
+  --sidebar-ring: var(--ms-primary);
+}
+
+@theme inline {
+  /* MindSpace Colors */
+  --color-background: var(--ms-background);
+  --color-surface: var(--ms-surface);
+  --color-primary: var(--ms-primary);
+  --color-ink: var(--ms-ink);
+  --color-muted: var(--ms-muted);
+  --color-border: var(--ms-border);
+  --color-tint: var(--ms-tint);
+  --color-danger: var(--ms-danger);
+  --color-accent: var(--ms-accent);
+  --color-sand: var(--ms-sand);
+
+  /* shadcn/ui semantic colors */
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Typography */
+  --font-sans: var(--font-inter), "Inter", sans-serif;
+  --font-heading: var(--font-inter), "Inter", sans-serif;
+
+  /* Radius tokens (docs/DESIGN.md Section 3) */
+  --radius-badge: 6px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-pill: 9999px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    @apply font-sans;
+    font-size: 14px;
+  }
+
+  body {
+    @apply bg-background text-ink antialiased;
+    font-size: 14px;
+    line-height: 22px;
+  }
+}
+
+.material-symbols-rounded {
+  font-family: "Material Symbols Rounded";
+  font-weight: normal;
+  font-style: normal;
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
