@@ -15,7 +15,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 | Slice | Nama | Status |
 | --- | --- | --- |
 | S0 | Fondasi proyek dan design system | selesai |
-| S1 | Skema data, RLS, dan kontrak dasar | belum |
+| S1 | Skema data, RLS, dan kontrak dasar | selesai |
 | S2 | Authentication dan proteksi route | belum |
 | S3 | Onboarding dan profil dasar | belum |
 | S4 | Task Management | belum |
@@ -33,7 +33,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 
 ## Slice Berikutnya
 
-S1 — Skema data, RLS, dan kontrak dasar. Prasyarat S0 sudah terpenuhi. Catatan: gerbang keputusan bentuk JSON `active_hours` wajib dikonfirmasi sebelum S1 selesai.
+S2 — Authentication dan proteksi route. Prasyarat S0 dan S1 sudah terpenuhi.
 
 ## Gerbang Keputusan yang Menunggu
 
@@ -41,7 +41,7 @@ Keputusan yang harus diambil sebelum slice terkait dimulai. Jangan menebak isiny
 
 | Keputusan | Dibutuhkan oleh | Status |
 | --- | --- | --- |
-| Bentuk JSON `active_hours` | S1 | menunggu |
+| Bentuk JSON `active_hours` | S1 | diputuskan: `{"start":"HH:mm","end":"HH:mm"}` (satu jendela aktif harian, timezone mengikuti `profiles.timezone`, validasi `end > start`) |
 | Arah skala check-in 1-5 (1 = terendah atau tertinggi) | S5 | menunggu |
 | Formula skor engine (usulan PRD: bobot 0,60/0,40) | S7 | menunggu |
 | CON-12 penyimpanan fase break (rekomendasi PRD: satu row per phase) | S9 | menunggu |
@@ -67,6 +67,15 @@ Satu entri per sesi kerja, format tetap. Tulis agent/harness apa adanya supaya r
 - Verifikasi yang dijalankan dan hasilnya: `npm run typecheck` lolos (0 error); `npm run lint` lolos (0 error, 0 warning); `npm run build` lolos (17 output statis untuk 14 route + `/_not-found`); pemeriksaan regex hex mentah di `src/` di luar `globals.css` menghasilkan 0 temuan; inspeksi browser di `http://localhost:3000/` dan `http://localhost:3000/dashboard` (Desktop `1440x1024` & Mobile `390x844`) serta navigasi ke `/tasks`, `/resources`, `/content`, `/login`, `/register`, `/onboarding` menghasilkan HTTP `200`, `0` error konsol, tanpa scroll horizontal, ikon Material Symbols Rounded dan gambar MORI termuat, serta tampilan Landing dan shell selaras dengan frame Figma `7:34`, `7:1020`, `2:2`, dan `7:587`.
 - Keputusan/asumsi yang diambil: (1) `src/lib/supabase/env.ts` membaca `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` sesuai `.env.local` (dengan fallback `NEXT_PUBLIC_SUPABASE_ANON_KEY`) agar cocok dengan format key publishable Supabase; (2) `Material Symbols Rounded` dimuat via Google Fonts stylesheet di `src/app/layout.tsx` (dengan rule `eslint-disable-next-line @next/next/no-page-custom-font` karena App Router root layout) untuk menjaga set ikon persis sesuai `docs/DESIGN.md` tanpa menambah library ikon lain; (3) `Sidebar` dan `Header` mendukung varian `role="content-manager"` untuk route `/content` sesuai frame Figma `7:96`; (4) `README.md` bawaan template `create-next-app` ikut tersalin di root tanpa mengubah dokumen proyek (`AGENTS.md`, `docs/*`, `assets/README.md`).
 - Sisa pekerjaan dan catatan handoff: S0 selesai. Lanjutkan ke S1 (Skema data, RLS, dan kontrak dasar) setelah pemilik proyek mengonfirmasi gerbang keputusan bentuk JSON `active_hours`.
+
+### 2026-12-05 — Slice S1 (Skema data, RLS, dan kontrak dasar)
+- Agent: Antigravity (Gemini 4 Hydrogen High)
+- Slice: S1 — Skema data, RLS, dan kontrak dasar
+- Dikerjakan: Membuat migrasi skema SQL kanonis sesuai PRD Bagian 11, Bagian 20, dan `docs/Framework_and_States.md` (13 enum domain, fungsi `set_updated_at()` dan `is_valid_active_hours(jsonb)`, 10 tabel kanonis `profiles`, `daily_checkins`, `tasks`, `availability_blocks`, `schedule_plans`, `schedule_items`, `focus_sessions`, `digital_activity_logs`, `insight_reports`, `resources`, seluruh constraint domain termasuk `active_hours` `{"start":"HH:mm","end":"HH:mm"}` dengan `end > start`, index PRD 11.4, trigger `updated_at`, RLS aktif di semua 10 tabel dengan 29 policy per pengguna/parent/published, serta hak akses tabel least-privilege untuk role `anon` dan `authenticated`); menambahkan kontrak tipe TypeScript di `src/types/database.ts`; menerapkan kedua migrasi ke proyek Supabase `lpbcsadybanzljknefql`.
+- File diubah/dibuat: `supabase/migrations/20261205000001_initial_schema_rls.sql`, `supabase/migrations/20261205000002_rls_table_grants.sql`, `src/types/database.ts`, `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: `supabase db push --yes` menerapkan kedua migrasi ke `lpbcsadybanzljknefql`; `supabase migration list` mengonfirmasi `20261205000001` dan `20261205000002` sinkron lokal dan remote; query `pg_tables` mengonfirmasi 10 tabel ada di schema `public` dengan `rowsecurity = true` semua; query `pg_policies` mengonfirmasi 29 policy RLS aktif; query `pg_type`/`pg_enum` mengonfirmasi 13 enum; transaksi uji isolasi dua user (rolled back) membuktikan seluruh 17 kasus uji `passed: true` (User B tidak bisa `SELECT`/`UPDATE`/`INSERT` data User A di semua 9 tabel personal maupun `schedule_items` via parent, hanya melihat `resources` berstatus `published`, dan `active_hours` menolak `end <= start`); `npm run typecheck` lolos (0 error); `npm run lint` lolos (0 error, 0 warning).
+- Keputusan/asumsi yang diambil: (1) Keputusan gerbang pemilik proyek untuk `active_hours` (`{"start":"HH:mm","end":"HH:mm"}`, satu jendela aktif harian, timezone mengikuti `profiles.timezone`, validasi `end > start`) dikunci pada `is_valid_active_hours(jsonb)` dan `profiles` CHECK constraint; (2) `schedule_items.item_type` memakai enum `focus`, `break`, `general` (CON-16) dan `availability_blocks.source` dibiarkan `text nullable` sesuai PRD 11.3; (3) Tidak ada baris seed yang dimasukkan ke `resources` karena PRD/Framework belum memuat data kontak/artikel terverifikasi (dan mengarang kontak/owner/`verified_at` dilarang PRD R-09/CON-17); (4) Hak akses tabel `anon` dan `authenticated` diatur secara eksplisit (least-privilege via `20261205000002_rls_table_grants.sql`) karena pembuatan tabel via CLI tidak otomatis memberi `GRANT SELECT/INSERT/UPDATE` ke `authenticated` dan `anon`.
+- Sisa pekerjaan dan catatan handoff: S1 selesai. Lanjutkan ke S2 (Authentication dan proteksi route).
 
 ## Usulan Fitur di Luar Roadmap
 
