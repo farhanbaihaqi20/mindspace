@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { User } from "@supabase/supabase-js";
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileRow } from "@/types/database";
 
@@ -16,6 +17,8 @@ export function getPostAuthRedirectPath(
 }
 
 export async function getAuthenticatedSession(): Promise<AuthenticatedSession | null> {
+  await connection();
+
   const supabase = await createClient();
   const {
     data: { user },

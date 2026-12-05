@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { AppShell } from "@/components/layout/app-shell";
 import { getAuthenticatedSession } from "@/lib/auth/session";
 
@@ -16,6 +17,7 @@ async function AuthenticatedStudentShell({
 }: {
   children: React.ReactNode;
 }) {
+  await connection();
   const session = await getAuthenticatedSession();
 
   if (!session) {

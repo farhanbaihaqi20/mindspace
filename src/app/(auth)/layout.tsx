@@ -1,12 +1,14 @@
 import * as React from "react";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import {
   getAuthenticatedSession,
   getPostAuthRedirectPath,
 } from "@/lib/auth/session";
 
 async function GuestOnlyGate({ children }: { children: React.ReactNode }) {
+  await connection();
   const session = await getAuthenticatedSession();
 
   if (session) {

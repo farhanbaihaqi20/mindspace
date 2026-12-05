@@ -53,7 +53,7 @@ Temuan dari test manual pemilik proyek dicatat di sini oleh agent pada sesi beri
 
 | Tanggal | Temuan | Slice terkait | Tingkat | Status |
 | --- | --- | --- | --- | --- |
-| - | - | - | - | - |
+| 2026-12-05 | Error `Date.now()` saat prerender `/onboarding` di `next dev` (`OnboardingGate` / `GoTrueClient.__loadSession`) | S2 | fatal | selesai |
 
 ## Log Sesi
 
@@ -86,10 +86,19 @@ Satu entri per sesi kerja, format tetap. Tulis agent/harness apa adanya supaya r
 - Keputusan/asumsi yang diambil: (1) Keputusan Opsi A pemilik proyek: Confirm email dimatikan pada Supabase Dashboard (`mailer_autoconfirm: true`) sehingga `signUp()` langsung mengeluarkan `session` dan Server Action `registerAction` dapat membuat row `profiles` di bawah RLS S1 tanpa mengubah skema S1; (2) [Asumsi] aturan kata sandi pada `registerSchema` ditetapkan minimal 8 karakter dengan kombinasi minimal 1 huruf dan 1 angka mengikuti teks bantuan pada frame Figma Register (`7:2`); (3) [Asumsi] kotak persetujuan pemahaman non-diagnosis pada frame Figma `7:2` dijadikan wajib (`consent === true`) untuk registrasi; (4) `"Lupa kata sandi?"` pada `/login` menampilkan catatan inline jujur bahwa fitur reset kata sandi mandiri belum tersedia (tanpa membuat alur reset baru).
 - Sisa pekerjaan dan catatan handoff: S2 selesai. Lanjutkan ke S3 (Onboarding dan profil dasar).
 
+### 2026-12-05 — Perbaikan Bug Prerender `/onboarding` (Koreksi Pasca-S2)
+- Agent: Antigravity (Gemini 4 Hydrogen High)
+- Slice: Perbaikan bug pada S2 (Authentication dan proteksi route), sebelum S3
+- Dikerjakan: Menelusuri dan memperbaiki error Next.js 16 `Blocking Route: Next.js encountered the unstable value Date.now() while prerendering` pada `OnboardingGate` (`src/app/onboarding/page.tsx`). Akar penyebab: dengan `cacheComponents: true` dan `partialPrefetching: true`, `await cookies()` dalam `createClient()` dapat lolos saat runtime prerendering di `next dev`, lalu `supabase.auth.getUser()` memanggil `GoTrueClient.__loadSession()` (`node_modules/@supabase/auth-js/dist/main/GoTrueClient.js:2541`, `2567`, `4189`, `4374`) yang membaca `Date.now()` untuk pengecekan expiry token sebelum ada request nyata. Menambahkan `await connection()` dari `next/server` di awal `getAuthenticatedSession()` (`src/lib/auth/session.ts`) serta di awal `OnboardingGate` (`src/app/onboarding/page.tsx`), `AuthenticatedStudentShell` (`src/app/(app)/layout.tsx`), `AuthenticatedContentShell` (`src/app/(content)/layout.tsx`), dan `GuestOnlyGate` (`src/app/(auth)/layout.tsx`).
+- File diubah/dibuat: `src/lib/auth/session.ts`, `src/app/onboarding/page.tsx`, `src/app/(app)/layout.tsx`, `src/app/(content)/layout.tsx`, `src/app/(auth)/layout.tsx`, `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: Verifikasi ulang pada server `next dev` (`http://localhost:3000`): akses `/dashboard` saat logout -> `/login`; register akun baru -> `/onboarding`; reload langsung `/onboarding` (`HTTP 200`) tampil bersih tanpa overlay error (`Blocking Route` / `Date.now()` hilang, `0` error pada `.next/dev/logs/next-development.log` setelah kompilasi ulang); klik `Keluar` -> `/login`; `/dashboard` saat logout -> `/login`; login ulang -> `/onboarding` tanpa error. `npm run typecheck`, `npm run lint`, dan `npm run build` semuanya lolos (`0` error, `0` warning). Catatan: S3 (`Onboarding dan profil dasar`) belum dimulai (`belum` di `PROGRESS.md`), sehingga alur isi/selesaikan onboarding dan `"Lewati"` per sesi belum ada untuk diuji di tahap ini.
+- Keputusan/asumsi yang diambil: Memakai `await connection()` dari `next/server` di dalam gate `<Suspense>` tanpa menonaktifkan `cacheComponents` atau `partialPrefetching`.
+- Sisa pekerjaan dan catatan handoff: Bug prerender `Date.now()` pada S2 selesai diperbaiki. Slice berikutnya tetap S3 (Onboarding dan profil dasar).
+
 ## Usulan Fitur di Luar Roadmap
 
 Usulan dicatat di sini dulu, mengikuti prosedur di `docs/ROADMAP.md` bagian "Menambah Fitur di Luar Daftar Ini". Belum ada usulan berarti belum ada yang boleh dikerjakan di luar daftar slice.
 
 | Usulan | Sumber | Posisi/titik tempel | Dampak ke core | Status keputusan |
 | --- | --- | --- | --- | --- |
-| - | - | - | - | - |
+| 2026-12-05 | Error `Date.now()` saat prerender `/onboarding` di `next dev` (`OnboardingGate` / `GoTrueClient.__loadSession`) | S2 | fatal | selesai |

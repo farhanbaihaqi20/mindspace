@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { logoutAction } from "@/lib/auth/actions";
 import { getAuthenticatedSession } from "@/lib/auth/session";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
 
 async function OnboardingGate() {
+  await connection();
   const session = await getAuthenticatedSession();
 
   if (!session) {
