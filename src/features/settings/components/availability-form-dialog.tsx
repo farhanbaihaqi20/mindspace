@@ -145,7 +145,14 @@ export function AvailabilityFormDialog({
             });
           }
         }
-        setSubmitError(result.message);
+        // Pesan yang sama persis dengan pesan field (mis. benturan jadwal)
+        // cukup tampil satu kali di field-nya, tidak diulang di banner.
+        const fieldMessages = result.fieldErrors
+          ? Object.values(result.fieldErrors)
+          : [];
+        if (!fieldMessages.includes(result.message)) {
+          setSubmitError(result.message);
+        }
         return;
       }
 

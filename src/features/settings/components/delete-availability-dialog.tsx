@@ -86,7 +86,8 @@ export function DeleteAvailabilityDialog({
               <span className="font-medium text-ink">
                 {block.label ? `"${block.label}" (${rangeLabel})` : rangeLabel}
               </span>{" "}
-              akan dihapus dari daftar waktu tersedia.
+              akan dihapus secara permanen dari daftar waktu tersedia.
+              Penghapusan ini tidak dapat dibatalkan.
             </p>
           </div>
         </div>

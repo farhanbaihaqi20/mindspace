@@ -9,11 +9,14 @@ import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
 import { AvailabilityFormDialog } from "@/features/settings/components/availability-form-dialog";
 import { DeleteAvailabilityDialog } from "@/features/settings/components/delete-availability-dialog";
+import { SectionHeading } from "@/features/settings/components/settings-shared";
 import { listAvailabilityBlocksAction } from "@/lib/availability/actions";
 import {
   formatAvailabilityDurationLabel,
   formatAvailabilityRangeLabel,
 } from "@/lib/availability/constants";
+import { formatTimezoneLabel } from "@/lib/profile/constants";
+import { cn } from "@/lib/utils";
 import type { AvailabilityBlockRow } from "@/types/database";
 
 type AvailabilitySectionProps = {
@@ -29,6 +32,78 @@ function sortBlocksByStart(
 ): AvailabilityBlockRow[] {
   return [...items].sort(
     (a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime(),
+  );
+}
+
+function BlockRow({
+  block,
+  profileTimezone,
+  isPast,
+  onEdit,
+  onDelete,
+}: {
+  block: AvailabilityBlockRow;
+  profileTimezone: string;
+  isPast: boolean;
+  onEdit?: (block: AvailabilityBlockRow) => void;
+  onDelete: (block: AvailabilityBlockRow) => void;
+}) {
+  const rangeLabel = formatAvailabilityRangeLabel(
+    block.starts_at,
+    block.ends_at,
+    profileTimezone,
+  );
+  const durationLabel = formatAvailabilityDurationLabel(
+    block.starts_at,
+    block.ends_at,
+  );
+
+  return (
+    <div className="flex flex-col gap-3 py-4 first:pt-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={cn(
+              "text-[14px] leading-5 font-semibold",
+              isPast ? "text-muted" : "text-ink",
+            )}
+          >
+            {rangeLabel}
+          </span>
+          <Badge variant="neutral">{durationLabel}</Badge>
+          {isPast ? <Badge variant="neutral">Lewat</Badge> : null}
+        </div>
+        {block.label ? (
+          <p className="text-[14px] leading-5 text-muted">{block.label}</p>
+        ) : null}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-2">
+        {onEdit ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-label={`Edit blok ${block.label ?? rangeLabel}`}
+            onClick={() => onEdit(block)}
+          >
+            <MaterialIcon name="edit" size={18} />
+            <span>Edit</span>
+          </Button>
+        ) : null}
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`Hapus blok ${block.label ?? rangeLabel}`}
+          onClick={() => onDelete(block)}
+          className="text-danger hover:bg-danger/10"
+        >
+          <MaterialIcon name="delete" size={18} />
+          <span>Hapus</span>
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -55,6 +130,7 @@ export function AvailabilitySection({
     initialLoadError,
   );
   const [refetchPending, setRefetchPending] = React.useState(false);
+  const [pastExpanded, setPastExpanded] = React.useState(false);
   const [formDialogState, setFormDialogState] = React.useState<{
     open: boolean;
     mode: "create" | "edit";
@@ -68,6 +144,17 @@ export function AvailabilitySection({
     React.useState<AvailabilityBlockRow | null>(null);
   const [successToast, setSuccessToast] = React.useState<string | null>(null);
   const toastTimerRef = React.useRef<number | null>(null);
+
+  // Batas mendatang/lampau dihitung sekali saat section dimuat; blok yang
+  // selesai sesudah itu tetap tampil sebagai mendatang sampai muat ulang.
+  const [nowMs] = React.useState(() => Date.now());
+  const upcomingBlocks = blocks.filter(
+    (block) => new Date(block.ends_at).getTime() > nowMs,
+  );
+  const pastBlocks = blocks.filter(
+    (block) => new Date(block.ends_at).getTime() <= nowMs,
+  );
+  const isCompletelyEmpty = blocks.length === 0 && !loadError;
 
   const showSuccessToast = React.useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -128,6 +215,10 @@ export function AvailabilitySection({
     router.refresh();
   }
 
+  function openCreateDialog() {
+    setFormDialogState({ open: true, mode: "create", block: null });
+  }
+
   return (
     <section
       aria-labelledby="availability-section-title"
@@ -135,39 +226,30 @@ export function AvailabilitySection({
     >
       <Card size="lg" tone="surface" className="flex flex-col gap-5 p-5 lg:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex items-start gap-3">
-            <div className="flex size-9 shrink-0 items-center justify-center rounded-control border border-border bg-tint/60 text-primary">
-              <MaterialIcon name="event_available" size={20} aria-hidden="true" />
-            </div>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2
-                  id="availability-section-title"
-                  className="text-[18px] leading-[26px] font-semibold text-ink"
-                >
-                  Waktu Tersedia
-                </h2>
-                <Pill variant="surface">{profileTimezone}</Pill>
-              </div>
-              <p className="text-[14px] leading-5 text-muted">
-                Catat rentang tanggal dan waktu kosong sebagai acuan penyusunan
-                jadwal.
-              </p>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            variant="primary"
-            size="default"
-            onClick={() =>
-              setFormDialogState({ open: true, mode: "create", block: null })
+          <SectionHeading
+            id="availability-section-title"
+            icon="event_available"
+            title="Waktu Tersedia"
+            description="Catat rentang tanggal dan waktu kosong sebagai acuan penyusunan jadwal."
+            badge={
+              <Pill variant="surface">
+                {formatTimezoneLabel(profileTimezone)}
+              </Pill>
             }
-            className="w-full shrink-0 sm:w-auto"
-          >
-            <MaterialIcon name="add" size={18} />
-            <span>Tambah Blok</span>
-          </Button>
+          />
+
+          {isCompletelyEmpty ? null : (
+            <Button
+              type="button"
+              variant="primary"
+              size="default"
+              onClick={openCreateDialog}
+              className="w-full shrink-0 sm:w-auto"
+            >
+              <MaterialIcon name="add" size={18} />
+              <span>Tambah Blok</span>
+            </Button>
+          )}
         </div>
 
         {loadError ? (
@@ -186,97 +268,92 @@ export function AvailabilitySection({
               {refetchPending ? "Memuat..." : "Coba Lagi"}
             </Button>
           </div>
-        ) : null}
-
-        {blocks.length === 0 ? (
-          <div className="flex flex-col items-start justify-between gap-4 border-t border-border pt-5 sm:flex-row sm:items-center">
-            <div className="flex flex-col gap-0.5">
-              <p className="text-[14px] leading-5 font-semibold text-ink">
-                Belum ada blok waktu tersedia
-              </p>
-              <p className="text-[13px] leading-5 text-muted">
-                Tambahkan blok waktu kosong pertamamu untuk acuan penyusunan
-                jadwal.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="default"
-              onClick={() =>
-                setFormDialogState({ open: true, mode: "create", block: null })
-              }
-              className="w-full shrink-0 sm:w-auto"
-            >
-              <MaterialIcon name="add" size={18} />
-              <span>Tambah Blok Pertama</span>
-            </Button>
-          </div>
         ) : (
-          <div className="divide-y divide-border border-t border-border">
-            {blocks.map((block) => {
-              const rangeLabel = formatAvailabilityRangeLabel(
-                block.starts_at,
-                block.ends_at,
-                profileTimezone,
-              );
-              const durationLabel = formatAvailabilityDurationLabel(
-                block.starts_at,
-                block.ends_at,
-              );
-
-              return (
-                <div
-                  key={block.id}
-                  className="flex flex-col gap-3 py-4 first:pt-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+          <>
+            {isCompletelyEmpty ? (
+              <div className="flex flex-col items-start justify-between gap-4 border-t border-border pt-5 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-0.5">
+                  <p className="text-[14px] leading-5 font-semibold text-ink">
+                    Belum ada blok waktu tersedia
+                  </p>
+                  <p className="text-[13px] leading-5 text-muted">
+                    Tambahkan blok waktu kosong pertamamu untuk acuan
+                    penyusunan jadwal.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="default"
+                  onClick={openCreateDialog}
+                  className="w-full shrink-0 sm:w-auto"
                 >
-                  <div className="flex min-w-0 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14px] leading-5 font-semibold text-ink">
-                        {rangeLabel}
-                      </span>
-                      <Badge variant="todo">{durationLabel}</Badge>
-                    </div>
-                    {block.label ? (
-                      <p className="text-[14px] leading-5 text-muted">
-                        {block.label}
-                      </p>
+                  <MaterialIcon name="add" size={18} />
+                  <span>Tambah Blok</span>
+                </Button>
+              </div>
+            ) : (
+              <>
+                {upcomingBlocks.length > 0 ? (
+                  <div className="divide-y divide-border border-t border-border">
+                    {upcomingBlocks.map((block) => (
+                      <BlockRow
+                        key={block.id}
+                        block={block}
+                        profileTimezone={profileTimezone}
+                        isPast={false}
+                        onEdit={(target) =>
+                          setFormDialogState({
+                            open: true,
+                            mode: "edit",
+                            block: target,
+                          })
+                        }
+                        onDelete={setDeleteTarget}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="border-t border-border pt-4 text-[14px] leading-5 text-muted">
+                    Belum ada blok mendatang. Tambahkan blok baru untuk acuan
+                    penyusunan jadwal berikutnya.
+                  </p>
+                )}
+
+                {pastBlocks.length > 0 ? (
+                  <div className="flex flex-col">
+                    <button
+                      type="button"
+                      aria-expanded={pastExpanded}
+                      onClick={() => setPastExpanded((prev) => !prev)}
+                      className="inline-flex items-center gap-1 self-start rounded-control text-[13px] leading-5 font-medium text-muted transition-colors outline-none hover:text-ink focus-visible:ring-2 focus-visible:ring-primary/50"
+                    >
+                      <MaterialIcon
+                        name={pastExpanded ? "expand_less" : "expand_more"}
+                        size={18}
+                        aria-hidden="true"
+                      />
+                      <span>Blok lampau ({pastBlocks.length})</span>
+                    </button>
+
+                    {pastExpanded ? (
+                      <div className="divide-y divide-border">
+                        {pastBlocks.map((block) => (
+                          <BlockRow
+                            key={block.id}
+                            block={block}
+                            profileTimezone={profileTimezone}
+                            isPast
+                            onDelete={setDeleteTarget}
+                          />
+                        ))}
+                      </div>
                     ) : null}
                   </div>
-
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Edit blok ${block.label ?? rangeLabel}`}
-                      onClick={() =>
-                        setFormDialogState({
-                          open: true,
-                          mode: "edit",
-                          block,
-                        })
-                      }
-                    >
-                      <MaterialIcon name="edit" size={18} />
-                      <span>Edit</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      aria-label={`Hapus blok ${block.label ?? rangeLabel}`}
-                      onClick={() => setDeleteTarget(block)}
-                      className="text-danger hover:bg-danger/10"
-                    >
-                      <MaterialIcon name="delete" size={18} />
-                      <span>Hapus</span>
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+                ) : null}
+              </>
+            )}
+          </>
         )}
       </Card>
 
