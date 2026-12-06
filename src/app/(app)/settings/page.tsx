@@ -1,10 +1,17 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { formatInTimeZone } from "date-fns-tz";
+import { AvailabilitySection } from "@/features/settings/components/availability-section";
 import { SettingsForm } from "@/features/settings/components/settings-form";
 import { getAuthenticatedSession } from "@/lib/auth/session";
+import {
+  AVAILABILITY_SELECT_COLUMNS,
+  resolveAvailabilityTimezone,
+} from "@/lib/availability/constants";
 import { DEFAULT_TIMEZONE } from "@/lib/profile/constants";
-import type { ProfileRow } from "@/types/database";
+import { createClient } from "@/lib/supabase/server";
+import type { AvailabilityBlockRow, ProfileRow } from "@/types/database";
 
 async function SettingsContent() {
   await connection();
@@ -22,7 +29,8 @@ async function SettingsContent() {
     session.user.email?.split("@")[0] ||
     "Mahasiswa";
 
-  const currentTime = new Date().toISOString();
+  const nowDate = new Date();
+  const currentTime = nowDate.toISOString();
   const effectiveProfile: ProfileRow = session.profile ?? {
     id: session.user.id,
     display_name: fallbackDisplayName,
@@ -38,17 +46,85 @@ async function SettingsContent() {
     updated_at: currentTime,
   };
 
+  const profileTimezone = resolveAvailabilityTimezone(effectiveProfile.timezone);
+  const tomorrowDate = new Date(nowDate.getTime() + 24 * 60 * 60 * 1000);
+  const defaultStartLocal = formatInTimeZone(
+    tomorrowDate,
+    profileTimezone,
+    "yyyy-MM-dd'T'09:00",
+  );
+  const defaultEndLocal = formatInTimeZone(
+    tomorrowDate,
+    profileTimezone,
+    "yyyy-MM-dd'T'11:00",
+  );
+
+  const supabase = await createClient();
+  const { data: blocks, error: blocksError } = await supabase
+    .from("availability_blocks")
+    .select(AVAILABILITY_SELECT_COLUMNS)
+    .eq("user_id", session.user.id)
+    .order("starts_at", { ascending: true })
+    .returns<AvailabilityBlockRow[]>();
+
   return (
-    <SettingsForm
-      initialProfile={effectiveProfile}
-      fallbackDisplayName={fallbackDisplayName}
-    />
+    <div className="flex w-full flex-col gap-6">
+      <SettingsForm
+        initialProfile={effectiveProfile}
+        fallbackDisplayName={fallbackDisplayName}
+      />
+      <AvailabilitySection
+        initialBlocks={blocksError ? [] : (blocks ?? [])}
+        profileTimezone={profileTimezone}
+        defaultStartLocal={defaultStartLocal}
+        defaultEndLocal={defaultEndLocal}
+        initialLoadError={
+          blocksError
+            ? "Gagal memuat daftar blok waktu tersedia. Silakan coba lagi."
+            : null
+        }
+      />
+    </div>
+  );
+}
+
+function SettingsPageSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Memuat halaman Pengaturan"
+      className="mx-auto flex w-full max-w-[832px] animate-pulse flex-col gap-6"
+    >
+      <div className="flex flex-col gap-2">
+        <div className="h-8 w-56 rounded-control bg-tint" />
+        <div className="h-5 w-80 max-w-full rounded-control bg-tint" />
+      </div>
+      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 lg:p-8">
+        <div className="h-6 w-44 rounded-control bg-tint" />
+        <div className="h-11 w-full rounded-control bg-background" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="h-11 w-full rounded-control bg-background" />
+          <div className="h-11 w-full rounded-control bg-background" />
+        </div>
+      </div>
+      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 lg:p-8">
+        <div className="h-6 w-48 rounded-control bg-tint" />
+        <div className="h-24 w-full rounded-control bg-background" />
+      </div>
+      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 lg:p-8">
+        <div className="flex items-center justify-between gap-4">
+          <div className="h-6 w-40 rounded-control bg-tint" />
+          <div className="h-11 w-32 rounded-control bg-tint" />
+        </div>
+        <div className="h-20 w-full rounded-control bg-background" />
+      </div>
+    </div>
   );
 }
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<div className="min-h-[320px] w-full bg-background" />}>
+    <Suspense fallback={<SettingsPageSkeleton />}>
       <SettingsContent />
     </Suspense>
   );
