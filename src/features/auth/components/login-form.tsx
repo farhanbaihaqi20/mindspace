@@ -12,13 +12,15 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { MaterialIcon } from "@/components/ui/material-icon";
+import { PasswordInput } from "@/components/ui/password-input";
 import { cn } from "@/lib/utils";
 
-export function LoginForm() {
+type LoginFormProps = {
+  resetSuccess?: boolean;
+};
+
+export function LoginForm({ resetSuccess = false }: LoginFormProps) {
   const router = useRouter();
-  const [showPassword, setShowPassword] = React.useState(false);
-  const [showForgotNote, setShowForgotNote] = React.useState(false);
   const [serverError, setServerError] = React.useState<string | null>(null);
 
   const {
@@ -107,6 +109,16 @@ export function LoginForm() {
           </div>
         </div>
 
+        {resetSuccess ? (
+          <div
+            role="status"
+            className="rounded-control border border-border bg-tint p-3 text-[14px] leading-[22px] text-ink"
+          >
+            Kata sandi berhasil diperbarui. Silakan masuk dengan kata sandi
+            barumu.
+          </div>
+        ) : null}
+
         <form
           noValidate
           onSubmit={handleSubmit(onSubmit)}
@@ -128,49 +140,23 @@ export function LoginForm() {
             htmlFor="password"
             error={errors.password?.message}
           >
-            <div className="relative flex w-full items-center">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                placeholder="Masukkan kata sandi"
-                aria-invalid={Boolean(errors.password)}
-                className="pr-11"
-                {...register("password")}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={
-                  showPassword
-                    ? "Sembunyikan kata sandi"
-                    : "Tampilkan kata sandi"
-                }
-                className="absolute right-3 inline-flex size-8 items-center justify-center rounded-badge text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-primary"
-              >
-                <MaterialIcon
-                  name={showPassword ? "visibility_off" : "visibility"}
-                  size={20}
-                />
-              </button>
-            </div>
+            <PasswordInput
+              id="password"
+              autoComplete="current-password"
+              placeholder="Masukkan kata sandi"
+              aria-invalid={Boolean(errors.password)}
+              {...register("password")}
+            />
           </Field>
 
           <div className="hidden justify-end lg:flex">
-            <button
-              type="button"
-              onClick={() => setShowForgotNote((prev) => !prev)}
-              className="text-[14px] leading-5 font-normal text-primary hover:underline cursor-pointer"
+            <Link
+              href="/forgot-password"
+              className="text-[14px] leading-5 font-normal text-primary hover:underline"
             >
               Lupa kata sandi?
-            </button>
+            </Link>
           </div>
-
-          {showForgotNote ? (
-            <p className="rounded-control border border-border bg-background p-3 text-[13px] leading-5 text-muted">
-              Fitur reset kata sandi mandiri belum tersedia pada tahap ini.
-            </p>
-          ) : null}
 
           {serverError ? (
             <div
@@ -219,13 +205,12 @@ export function LoginForm() {
             Belum punya akun? Daftar di sini
           </Link>
           <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setShowForgotNote((prev) => !prev)}
-              className="text-[14px] leading-5 font-normal text-primary hover:underline cursor-pointer"
+            <Link
+              href="/forgot-password"
+              className="text-[14px] leading-5 font-normal text-primary hover:underline"
             >
               Lupa kata sandi?
-            </button>
+            </Link>
           </div>
         </div>
       </Card>

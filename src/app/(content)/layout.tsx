@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AppShell } from "@/components/layout/app-shell";
+import { getRecoveryVerifiedUserId } from "@/lib/auth/recovery";
 import { getAuthenticatedSession } from "@/lib/auth/session";
 
 async function AuthenticatedContentShell({
@@ -15,6 +16,11 @@ async function AuthenticatedContentShell({
 
   if (!session) {
     redirect("/login");
+  }
+
+  const verifiedUserId = await getRecoveryVerifiedUserId();
+  if (verifiedUserId && verifiedUserId === session.user.id) {
+    redirect("/reset-password");
   }
 
   return <AppShell role="content-manager">{children}</AppShell>;

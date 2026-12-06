@@ -17,6 +17,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 | S0 | Fondasi proyek dan design system | selesai |
 | S1 | Skema data, RLS, dan kontrak dasar | selesai |
 | S2 | Authentication dan proteksi route | selesai |
+| S2b | Reset kata sandi via OTP email | selesai |
 | S3 | Onboarding dan profil dasar | belum |
 | S4 | Task Management | belum |
 | S5 | Daily Check-in | belum |
@@ -33,7 +34,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 
 ## Slice Berikutnya
 
-S3 — Onboarding dan profil dasar. Prasyarat S0, S1, S2, dan keputusan bentuk JSON `active_hours` sudah terpenuhi.
+S3 — Onboarding dan profil dasar. Prasyarat S0, S1, S2, S2b, dan keputusan bentuk JSON `active_hours` sudah terpenuhi.
 
 ## Gerbang Keputusan yang Menunggu
 
@@ -94,6 +95,15 @@ Satu entri per sesi kerja, format tetap. Tulis agent/harness apa adanya supaya r
 - Verifikasi yang dijalankan dan hasilnya: Verifikasi ulang pada server `next dev` (`http://localhost:3000`): akses `/dashboard` saat logout -> `/login`; register akun baru -> `/onboarding`; reload langsung `/onboarding` (`HTTP 200`) tampil bersih tanpa overlay error (`Blocking Route` / `Date.now()` hilang, `0` error pada `.next/dev/logs/next-development.log` setelah kompilasi ulang); klik `Keluar` -> `/login`; `/dashboard` saat logout -> `/login`; login ulang -> `/onboarding` tanpa error. `npm run typecheck`, `npm run lint`, dan `npm run build` semuanya lolos (`0` error, `0` warning). Catatan: S3 (`Onboarding dan profil dasar`) belum dimulai (`belum` di `PROGRESS.md`), sehingga alur isi/selesaikan onboarding dan `"Lewati"` per sesi belum ada untuk diuji di tahap ini.
 - Keputusan/asumsi yang diambil: Memakai `await connection()` dari `next/server` di dalam gate `<Suspense>` tanpa menonaktifkan `cacheComponents` atau `partialPrefetching`.
 - Sisa pekerjaan dan catatan handoff: Bug prerender `Date.now()` pada S2 selesai diperbaiki. Slice berikutnya tetap S3 (Onboarding dan profil dasar).
+
+### 2026-12-06 — Slice S2b (Reset kata sandi via OTP email)
+- Agent: Antigravity (Gemini 4 Hydrogen High)
+- Slice: S2b — Reset kata sandi via OTP email
+- Dikerjakan: Mengimplementasikan alur reset kata sandi via OTP 6 digit Supabase Auth mengikuti frame Figma `175:2`/`182:2` (`/forgot-password`), `177:2`/`183:2` (`/forgot-password/verify`), dan `179:2`/`190:2` (`/reset-password`); menambahkan skema Zod (`forgotPasswordSchema`, `verifyOtpSchema`, `resetPasswordSchema` dengan `passwordSchema` bersama Register), helper cookie HTTP-only (`src/lib/auth/recovery.ts`, `src/lib/auth/recovery-constants.ts`), serta Server Actions (`requestPasswordResetOtpAction`, `resendRecoveryOtpAction`, `verifyRecoveryOtpAction`, `resetPasswordAction`, `cancelRecoveryAction`); memperbarui `src/proxy.ts` serta guard layout/halaman (`(auth)/layout.tsx`, `(app)/layout.tsx`, `(content)/layout.tsx`, `onboarding/page.tsx`, `reset-password/page.tsx`) agar `/reset-password` hanya bisa diakses setelah OTP recovery terverifikasi (`ms_recovery_verified === user.id`) dan session recovery tidak dapat melompat ke `/dashboard`/`/onboarding`; mengganti tautan `"Lupa kata sandi?"` pada `LoginForm` menuju `/forgot-password` serta menambah komponen `PasswordInput` (`src/components/ui/password-input.tsx`) dan opsi `switchPrefix`/`mobileBackHref` pada `AuthShell`.
+- File diubah/dibuat: `src/lib/auth/{schemas,recovery,recovery-constants,actions}.ts`, `src/proxy.ts`, `src/components/ui/password-input.tsx`, `src/components/layout/auth-shell.tsx`, `src/features/auth/components/{forgot-password-form,verify-otp-form,reset-password-form,login-form}.tsx`, `src/app/(auth)/{layout,login/page,forgot-password/page,forgot-password/verify/page}.tsx`, `src/app/reset-password/page.tsx`, `src/app/(app)/layout.tsx`, `src/app/(content)/layout.tsx`, `src/app/onboarding/page.tsx`, `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: `npm run typecheck` lolos (`0` error); `npm run lint` lolos (`0` error, `0` warning); `npm run build` lolos (20 output statis/partial-prerender termasuk `/forgot-password`, `/forgot-password/verify`, `/reset-password`); pencarian regex hex mentah di `src/` di luar `globals.css` menghasilkan `0` temuan; inspeksi browser Desktop (`1440x1024`) dan Mobile (`390x844`) pada ketiga halaman selaras dengan frame Figma `175:2`/`182:2`, `177:2`/`183:2`, dan `179:2`/`190:2` tanpa horizontal overflow dan `0` console error; uji E2E penuh membuktikan: akses langsung `/reset-password` & `/forgot-password/verify` diarahkan ke `/forgot-password`, permintaan untuk email tidak terdaftar (`notregistered.s2b@gmail.com`) memberi respons generik yang sama tanpa membocorkan status akun, OTP salah (`000000`) menampilkan `"Kode salah, coba lagi."`, hitung mundur 30 detik berubah menjadi tombol `"Kirim ulang kode"`, verifikasi OTP nyata (`827574`) untuk akun uji `johnkipli969+s2btest@gmail.com` membuka `/reset-password` (sementara `/dashboard` memantul kembali ke `/reset-password`), konfirmasi tidak cocok menampilkan `"Kata sandi tidak cocok."`, simpan sandi baru (`NewPassword2026`) menghapus session recovery → `/login?reset=success`, buka ulang `/reset-password` diarahkan ke `/forgot-password`, login sandi lama (`OldPassword2026`) ditolak, dan login sandi baru (`NewPassword2026`) berhasil masuk ke `/onboarding` (akun uji kemudian dibersihkan dari `auth.users`).
+- Keputusan/asumsi yang diambil: (1) Memakai cookie HTTP-only `ms_recovery_email`, `ms_recovery_sent_at`, dan `ms_recovery_verified` (terikat ke `user.id`) untuk menjaga status alur OTP & memisahkan session recovery sementara dari akses app privat tanpa mengubah skema S1; (2) [Asumsi] aturan kata sandi baru di `resetPasswordSchema` memakai `passwordSchema` yang sama dengan Register (min 8 karakter kombinasi huruf dan angka), mengikuti ketentuan S2b dan teks helper UI.
+- Sisa pekerjaan dan catatan handoff: S2b selesai. Lanjutkan ke S3 (Onboarding dan profil dasar).
 
 ## Usulan Fitur di Luar Roadmap
 

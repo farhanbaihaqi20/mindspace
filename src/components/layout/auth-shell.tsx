@@ -6,7 +6,9 @@ import { MaterialIcon } from "@/components/ui/material-icon";
 type AuthShellProps = {
   children: React.ReactNode;
   switchPrompt: string;
+  switchPrefix?: string;
   switchHref: string;
+  mobileBackHref?: string;
   footerNote?: string;
   cardMaxWidth?: "448" | "512";
 };
@@ -14,7 +16,9 @@ type AuthShellProps = {
 export function AuthShell({
   children,
   switchPrompt,
+  switchPrefix,
   switchHref,
+  mobileBackHref = "/",
   footerNote = "Privasi data check-in dan tugas sepenuhnya milik akunmu.",
   cardMaxWidth = "512",
 }: AuthShellProps) {
@@ -41,14 +45,17 @@ export function AuthShell({
           href={switchHref}
           className="text-[14px] leading-5 font-medium text-primary hover:underline"
         >
-          {switchPrompt}
+          {switchPrefix ? (
+            <span className="text-ink">{switchPrefix} </span>
+          ) : null}
+          <span>{switchPrompt}</span>
         </Link>
       </header>
 
       {/* Mobile Header */}
       <header className="mx-auto flex h-11 w-full max-w-[512px] items-center justify-between gap-4 lg:hidden">
         <Link
-          href="/"
+          href={mobileBackHref}
           className="inline-flex h-11 items-center gap-1.5 text-[14px] leading-5 font-medium text-ink hover:text-primary"
         >
           <MaterialIcon name="arrow_back" size={18} />

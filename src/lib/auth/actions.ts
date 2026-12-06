@@ -2,10 +2,24 @@
 
 import { redirect } from "next/navigation";
 import {
+  clearRecoveryCookies,
+  getRecoveryPendingState,
+  getRecoveryVerifiedUserId,
+  RECOVERY_COOLDOWN_SECONDS,
+  setRecoveryEmailCookies,
+  setRecoveryVerifiedCookie,
+} from "@/lib/auth/recovery";
+import {
+  forgotPasswordSchema,
   loginSchema,
   registerSchema,
+  resetPasswordSchema,
+  verifyOtpSchema,
+  type ForgotPasswordInput,
   type LoginInput,
   type RegisterInput,
+  type ResetPasswordInput,
+  type VerifyOtpInput,
 } from "@/lib/auth/schemas";
 import { getPostAuthRedirectPath } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -16,12 +30,21 @@ export type AuthErrorCode =
   | "AUTH_EMAIL_IN_USE"
   | "AUTH_INVALID_CREDENTIALS"
   | "AUTH_PROVIDER_ERROR"
-  | "PROFILE_CREATE_FAILED";
+  | "PROFILE_CREATE_FAILED"
+  | "INVALID_OTP"
+  | "RECOVERY_SESSION_EXPIRED"
+  | "COOLDOWN_ACTIVE";
 
 export type AuthActionResult =
   | {
       ok: true;
-      redirectTo: "/dashboard" | "/onboarding";
+      redirectTo:
+        | "/dashboard"
+        | "/onboarding"
+        | "/forgot-password/verify"
+        | "/reset-password"
+        | "/login?reset=success";
+      message?: string;
     }
   | {
       ok: false;
@@ -29,6 +52,10 @@ export type AuthActionResult =
       message: string;
       fieldErrors?: Record<string, string>;
     };
+
+export type ResendOtpResult =
+  | { ok: true; cooldownSeconds: number; message: string }
+  | { ok: false; code: AuthErrorCode; message: string; remainingSeconds?: number };
 
 function extractZodFieldErrors(
   issues: { path: PropertyKey[]; message: string }[],
@@ -172,6 +199,8 @@ export async function loginAction(input: LoginInput): Promise<AuthActionResult> 
     };
   }
 
+  await clearRecoveryCookies();
+
   const { data: existingProfile, error: profileFetchError } = await supabase
     .from("profiles")
     .select("onboarding_completed")
@@ -228,6 +257,180 @@ export async function loginAction(input: LoginInput): Promise<AuthActionResult> 
 
 export async function logoutAction(): Promise<never> {
   const supabase = await createClient();
+  await clearRecoveryCookies();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
+
+export async function requestPasswordResetOtpAction(
+  input: ForgotPasswordInput,
+): Promise<AuthActionResult> {
+  const parsed = forgotPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "Periksa kembali alamat emailmu.",
+      fieldErrors: extractZodFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const email = parsed.data.email;
+  const supabase = await createClient();
+
+  await clearRecoveryCookies();
+  // Always proceed identically regardless of whether the email exists (PRD 7.a non-enumeration).
+  await supabase.auth.resetPasswordForEmail(email);
+  await setRecoveryEmailCookies(email, Date.now());
+
+  return {
+    ok: true,
+    redirectTo: "/forgot-password/verify",
+    message:
+      "Jika email terdaftar, kode verifikasi 6 digit telah dikirim ke kotak masukmu.",
+  };
+}
+
+export async function resendRecoveryOtpAction(): Promise<ResendOtpResult> {
+  const pending = await getRecoveryPendingState();
+  if (!pending) {
+    return {
+      ok: false,
+      code: "RECOVERY_SESSION_EXPIRED",
+      message: "Sesi permintaan kode berakhir. Silakan masukkan email kembali.",
+    };
+  }
+
+  if (pending.cooldownRemainingSeconds > 0) {
+    return {
+      ok: false,
+      code: "COOLDOWN_ACTIVE",
+      remainingSeconds: pending.cooldownRemainingSeconds,
+      message: `Tunggu ${pending.cooldownRemainingSeconds} detik sebelum mengirim ulang kode.`,
+    };
+  }
+
+  const supabase = await createClient();
+  await supabase.auth.resetPasswordForEmail(pending.email);
+  await setRecoveryEmailCookies(pending.email, Date.now());
+
+  return {
+    ok: true,
+    cooldownSeconds: RECOVERY_COOLDOWN_SECONDS,
+    message: "Jika email terdaftar, kode baru telah dikirim.",
+  };
+}
+
+export async function verifyRecoveryOtpAction(
+  input: VerifyOtpInput,
+): Promise<AuthActionResult> {
+  const parsed = verifyOtpSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "Masukkan 6 digit kode verifikasi.",
+      fieldErrors: extractZodFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const pending = await getRecoveryPendingState();
+  if (!pending) {
+    return {
+      ok: false,
+      code: "RECOVERY_SESSION_EXPIRED",
+      message: "Sesi permintaan kode berakhir. Silakan masukkan email kembali.",
+    };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    email: pending.email,
+    token: parsed.data.token,
+    type: "recovery",
+  });
+
+  if (error || !data.user || !data.session) {
+    return {
+      ok: false,
+      code: "INVALID_OTP",
+      message: "Kode salah, coba lagi.",
+    };
+  }
+
+  await setRecoveryVerifiedCookie(data.user.id);
+
+  return {
+    ok: true,
+    redirectTo: "/reset-password",
+  };
+}
+
+export async function resetPasswordAction(
+  input: ResetPasswordInput,
+): Promise<AuthActionResult> {
+  const parsed = resetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "Periksa kembali kata sandi barumu.",
+      fieldErrors: extractZodFieldErrors(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  const verifiedUserId = await getRecoveryVerifiedUserId();
+
+  if (userError || !user || !verifiedUserId || verifiedUserId !== user.id) {
+    await clearRecoveryCookies();
+    return {
+      ok: false,
+      code: "RECOVERY_SESSION_EXPIRED",
+      message:
+        "Sesi reset kata sandi tidak valid atau sudah berakhir. Silakan ulangi verifikasi kode.",
+    };
+  }
+
+  const { error: updateError } = await supabase.auth.updateUser({
+    password: parsed.data.password,
+  });
+
+  if (updateError) {
+    if (updateError.code === "same_password") {
+      return {
+        ok: false,
+        code: "VALIDATION_ERROR",
+        message: "Kata sandi baru harus berbeda dari kata sandi sebelumnya.",
+        fieldErrors: {
+          password: "Gunakan kata sandi yang berbeda dari sebelumnya.",
+        },
+      };
+    }
+
+    return {
+      ok: false,
+      code: "AUTH_PROVIDER_ERROR",
+      message: "Gagal menyimpan kata sandi baru. Silakan coba lagi.",
+    };
+  }
+
+  await clearRecoveryCookies();
+  await supabase.auth.signOut();
+
+  return {
+    ok: true,
+    redirectTo: "/login?reset=success",
+  };
+}
+
+export async function cancelRecoveryAction(): Promise<never> {
+  const supabase = await createClient();
+  await clearRecoveryCookies();
   await supabase.auth.signOut();
   redirect("/login");
 }

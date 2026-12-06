@@ -1,8 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  RECOVERY_EMAIL_COOKIE,
+  RECOVERY_VERIFIED_COOKIE,
+} from "@/lib/auth/recovery-constants";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
-const AUTH_ROUTES = new Set(["/login", "/register"]);
+const AUTH_ROUTES = new Set([
+  "/login",
+  "/register",
+  "/forgot-password",
+  "/forgot-password/verify",
+]);
 
 const PRIVATE_ROUTE_PREFIXES = [
   "/dashboard",
@@ -22,6 +31,17 @@ function isPrivateRoute(pathname: string): boolean {
   return PRIVATE_ROUTE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
+}
+
+function redirectWithCookies(
+  sourceResponse: NextResponse,
+  targetUrl: URL,
+): NextResponse {
+  const redirectResponse = NextResponse.redirect(targetUrl);
+  sourceResponse.cookies.getAll().forEach((cookie) => {
+    redirectResponse.cookies.set(cookie);
+  });
+  return redirectResponse;
 }
 
 export async function proxy(request: NextRequest) {
@@ -50,19 +70,55 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+  const recoveryVerifiedUserId = request.cookies.get(
+    RECOVERY_VERIFIED_COOKIE,
+  )?.value;
+  const isVerifiedRecoverySession =
+    Boolean(user) && recoveryVerifiedUserId === user?.id;
+
+  if (pathname === "/reset-password") {
+    if (!isVerifiedRecoverySession) {
+      const forgotUrl = request.nextUrl.clone();
+      forgotUrl.pathname = "/forgot-password";
+      forgotUrl.search = "";
+      return redirectWithCookies(supabaseResponse, forgotUrl);
+    }
+    return supabaseResponse;
+  }
+
+  if (isVerifiedRecoverySession && isPrivateRoute(pathname)) {
+    const resetUrl = request.nextUrl.clone();
+    resetUrl.pathname = "/reset-password";
+    resetUrl.search = "";
+    return redirectWithCookies(supabaseResponse, resetUrl);
+  }
 
   if (!user && isPrivateRoute(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
-    const redirectResponse = NextResponse.redirect(loginUrl);
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
+    return redirectWithCookies(supabaseResponse, loginUrl);
+  }
+
+  if (
+    !user &&
+    pathname === "/forgot-password/verify" &&
+    !request.cookies.get(RECOVERY_EMAIL_COOKIE)?.value
+  ) {
+    const forgotUrl = request.nextUrl.clone();
+    forgotUrl.pathname = "/forgot-password";
+    forgotUrl.search = "";
+    return redirectWithCookies(supabaseResponse, forgotUrl);
   }
 
   if (user && AUTH_ROUTES.has(pathname)) {
+    if (isVerifiedRecoverySession) {
+      const resetUrl = request.nextUrl.clone();
+      resetUrl.pathname = "/reset-password";
+      resetUrl.search = "";
+      return redirectWithCookies(supabaseResponse, resetUrl);
+    }
+
     const { data: profile } = await supabase
       .from("profiles")
       .select("onboarding_completed")
@@ -74,11 +130,7 @@ export async function proxy(request: NextRequest) {
       ? "/dashboard"
       : "/onboarding";
     targetUrl.search = "";
-    const redirectResponse = NextResponse.redirect(targetUrl);
-    supabaseResponse.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
-    });
-    return redirectResponse;
+    return redirectWithCookies(supabaseResponse, targetUrl);
   }
 
   return supabaseResponse;
