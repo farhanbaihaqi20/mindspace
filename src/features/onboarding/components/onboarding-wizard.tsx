@@ -101,23 +101,8 @@ export function OnboardingWizard({
   const progressWidth =
     step === 1 ? "33.3333%" : step === 2 ? "66.6667%" : "100%";
 
-  function syncFormsFromProfile(profile: ProfileRow) {
-    consentForm.reset({
-      consentDataProcessing: profile.consent_data_processing === true,
-      consentNotifications: profile.consent_notifications === true,
-    });
-    rhythmForm.reset({
-      timezone: profile.timezone || DEFAULT_TIMEZONE,
-      focusPreference: profile.focus_preference ?? DEFAULT_FOCUS_PREFERENCE,
-      activeHoursStart:
-        profile.active_hours?.start ?? DEFAULT_ACTIVE_HOURS.start,
-      activeHoursEnd: profile.active_hours?.end ?? DEFAULT_ACTIVE_HOURS.end,
-    });
-  }
-
-  function goToStep(targetStep: OnboardingStep, nextProfile: ProfileRow = savedProfile) {
+  function goToStep(targetStep: OnboardingStep) {
     setGlobalError(null);
-    syncFormsFromProfile(nextProfile);
     setStep(targetStep);
     if (typeof window !== "undefined") {
       window.history.replaceState(null, "", `/onboarding?step=${targetStep}`);
@@ -155,7 +140,7 @@ export function OnboardingWizard({
         return;
       }
       setSavedProfile(result.profile);
-      goToStep(2, result.profile);
+      goToStep(2);
     } catch {
       setGlobalError("Persetujuan gagal disimpan. Silakan coba lagi.");
     }
@@ -192,7 +177,7 @@ export function OnboardingWizard({
         return;
       }
       setSavedProfile(result.profile);
-      goToStep(3, result.profile);
+      goToStep(3);
     } catch {
       setGlobalError("Preferensi ritme gagal disimpan. Silakan coba lagi.");
     }
@@ -362,15 +347,7 @@ export function OnboardingWizard({
                 </p>
               </Card>
 
-              <div className="hidden items-center justify-between gap-4 border-t border-border pt-6 lg:flex">
-                <button
-                  type="button"
-                  onClick={handleSkipSession}
-                  disabled={isSkipping || consentForm.formState.isSubmitting}
-                  className="cursor-pointer text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  Simpan &amp; Lanjutkan Nanti
-                </button>
+              <div className="hidden items-center justify-end gap-4 border-t border-border pt-6 lg:flex">
                 <Button
                   type="submit"
                   size="lg"
@@ -485,25 +462,15 @@ export function OnboardingWizard({
               </Card>
 
               <div className="hidden items-center justify-between gap-4 border-t border-border pt-6 lg:flex">
-                <div className="flex items-center gap-5">
-                  <button
-                    type="button"
-                    onClick={() => goToStep(1)}
-                    disabled={isSkipping || rhythmForm.formState.isSubmitting}
-                    className="inline-flex cursor-pointer items-center gap-1 text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <MaterialIcon name="arrow_back" size={18} />
-                    <span>Kembali</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSkipSession}
-                    disabled={isSkipping || rhythmForm.formState.isSubmitting}
-                    className="cursor-pointer text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Simpan &amp; Lanjutkan Nanti
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => goToStep(1)}
+                  disabled={isSkipping || rhythmForm.formState.isSubmitting}
+                  className="inline-flex cursor-pointer items-center gap-1 text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <MaterialIcon name="arrow_back" size={18} />
+                  <span>Kembali</span>
+                </button>
                 <Button
                   type="submit"
                   size="lg"
@@ -563,25 +530,15 @@ export function OnboardingWizard({
               </Card>
 
               <div className="hidden items-center justify-between gap-4 border-t border-border pt-6 lg:flex">
-                <div className="flex items-center gap-5">
-                  <button
-                    type="button"
-                    onClick={() => goToStep(2)}
-                    disabled={isSkipping || isCompleting}
-                    className="inline-flex cursor-pointer items-center gap-1 text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <MaterialIcon name="arrow_back" size={18} />
-                    <span>Kembali</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSkipSession}
-                    disabled={isSkipping || isCompleting}
-                    className="cursor-pointer text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Simpan &amp; Lanjutkan Nanti
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => goToStep(2)}
+                  disabled={isSkipping || isCompleting}
+                  className="inline-flex cursor-pointer items-center gap-1 text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <MaterialIcon name="arrow_back" size={18} />
+                  <span>Kembali</span>
+                </button>
                 <Button
                   type="button"
                   size="lg"
@@ -602,44 +559,29 @@ export function OnboardingWizard({
       </main>
 
       <div className="fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-3 border-t border-border bg-surface px-4 py-3 lg:hidden">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          {step > 1 ? (
-            <button
-              type="button"
-              onClick={() => goToStep(step === 3 ? 2 : 1)}
-              disabled={
-                isSkipping ||
-                isCompleting ||
-                consentForm.formState.isSubmitting ||
-                rhythmForm.formState.isSubmitting
-              }
-              className="inline-flex cursor-pointer items-center gap-1 text-left text-[13px] leading-4 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <MaterialIcon name="arrow_back" size={18} />
-              <span>Kembali</span>
-            </button>
-          ) : null}
+        {step > 1 ? (
           <button
             type="button"
-            onClick={handleSkipSession}
+            onClick={() => goToStep(step === 3 ? 2 : 1)}
             disabled={
               isSkipping ||
               isCompleting ||
               consentForm.formState.isSubmitting ||
               rhythmForm.formState.isSubmitting
             }
-            className="cursor-pointer text-left text-[13px] leading-4 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1 text-left text-[14px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Simpan &amp; Lanjutkan Nanti
+            <MaterialIcon name="arrow_back" size={18} />
+            <span>Kembali</span>
           </button>
-        </div>
+        ) : null}
 
         {step === 1 ? (
           <Button
             type="submit"
             form="onboarding-step-1-form"
             size="mobilePrimary"
-            className="shrink-0 px-4 text-[13px]"
+            className="w-full px-4 text-[14px]"
             disabled={!bothConsented || consentForm.formState.isSubmitting}
           >
             <span>
