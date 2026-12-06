@@ -7,12 +7,30 @@ import { getAuthenticatedSession } from "@/lib/auth/session";
 import {
   DEFAULT_TIMEZONE,
   getPendingOnboardingStep,
+  type OnboardingStep,
 } from "@/lib/profile/constants";
 import type { ProfileRow } from "@/types/database";
 
-async function OnboardingGate() {
+function parseRequestedStep(
+  rawStep: string | string[] | undefined,
+): OnboardingStep | null {
+  const value = Array.isArray(rawStep) ? rawStep[0] : rawStep;
+  if (value === "1") return 1;
+  if (value === "2") return 2;
+  if (value === "3") return 3;
+  return null;
+}
+
+async function OnboardingGate({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<{ step?: string | string[] }>;
+}) {
   await connection();
-  const session = await getAuthenticatedSession();
+  const [session, resolvedSearchParams] = await Promise.all([
+    getAuthenticatedSession(),
+    searchParamsPromise,
+  ]);
 
   if (!session) {
     redirect("/login");
@@ -49,7 +67,12 @@ async function OnboardingGate() {
     updated_at: currentTime,
   };
 
-  const initialStep = getPendingOnboardingStep(effectiveProfile);
+  const pendingStep = getPendingOnboardingStep(effectiveProfile);
+  const requestedStep = parseRequestedStep(resolvedSearchParams.step);
+  const initialStep: OnboardingStep =
+    requestedStep !== null && requestedStep <= pendingStep
+      ? requestedStep
+      : pendingStep;
 
   return (
     <OnboardingWizard
@@ -59,10 +82,14 @@ async function OnboardingGate() {
   );
 }
 
-export default function OnboardingPage() {
+export default function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ step?: string | string[] }>;
+}) {
   return (
     <Suspense fallback={<div className="min-h-screen w-full bg-background" />}>
-      <OnboardingGate />
+      <OnboardingGate searchParamsPromise={searchParams} />
     </Suspense>
   );
 }

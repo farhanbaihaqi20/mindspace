@@ -55,6 +55,7 @@ Temuan dari test manual pemilik proyek dicatat di sini oleh agent pada sesi beri
 | Tanggal | Temuan | Slice terkait | Tingkat | Status |
 | --- | --- | --- | --- | --- |
 | 2026-12-05 | Error `Date.now()` saat prerender `/onboarding` di `next dev` (`OnboardingGate` / `GoTrueClient.__loadSession`) | S2 | fatal | selesai |
+| 2026-12-06 | Wizard onboarding tidak punya tombol Kembali untuk mengoreksi isian langkah sebelumnya (keputusan pemilik proyek menimpa frame Figma) | S3 | kecil | selesai |
 
 ## Log Sesi
 
@@ -114,6 +115,15 @@ Satu entri per sesi kerja, format tetap. Tulis agent/harness apa adanya supaya r
 - Keputusan/asumsi yang diambil: (1) [Asumsi PRD Bagian 10] Daftar pilihan `Preferensi Durasi Fokus` ditetapkan kelipatan 5 menit dalam rentang 25-50 menit: `25, 30, 35, 40, 45, 50` menit (nilai bawaan `45` mengikuti contoh frame) dan hanya integer menit fokus yang disimpan ke `profiles.focus_preference` tanpa kolom jeda; (2) [Asumsi] Daftar pilihan `Zona Waktu Profil` menyediakan zona waktu Indonesia (`Asia/Jakarta`, `Asia/Makassar`, `Asia/Jayapura`) serta beberapa zona IANA umum + mempertahankan zona waktu valid apa pun yang sudah tersimpan di profil, divalidasi dengan `Intl.DateTimeFormat` tanpa library eksternal baru; (3) [Asumsi UX] Penentuan langkah tertunda dihitung deterministik dari DB (`consent_* !== true` -> Langkah 1; `focus_preference` atau `active_hours` kosong -> Langkah 2; keduanya terisi dengan `onboarding_completed = false` -> Langkah 3), dan `"Lewati untuk sekarang"` / `"Simpan & Lanjutkan Nanti"` menyetel HTTP-only session cookie `ms_onboarding_skipped_user` tanpa mengubah `onboarding_completed` sehingga sesi aktif bisa membuka aplikasi lalu reset otomatis saat `loginAction`/`logoutAction`.
 - Sisa pekerjaan dan catatan handoff: S3 selesai. Lanjutkan ke S4 (Task Management).
 
+### 2026-12-06 — Perbaikan Temuan Test Manual S3 (Tombol Kembali & Navigasi Langkah Onboarding)
+- Agent: Antigravity (Gemini 4 Hydrogen High)
+- Slice: S3 — Onboarding dan profil dasar (perbaikan temuan test manual pemilik proyek)
+- Dikerjakan: Menambahkan tombol teks `"Kembali"` (dengan ikon `arrow_back`) di Langkah 2 dan Langkah 3 pada footer kiri berdampingan dengan `"Simpan & Lanjutkan Nanti"` di Desktop dan Mobile (`src/features/onboarding/components/onboarding-wizard.tsx`), tanpa menambahkan `"Kembali"` di Langkah 1; menambahkan dukungan parameter URL eksplisit `?step=1|2|3` pada `src/app/onboarding/page.tsx` (di dalam `<Suspense>` sesudah `await connection()`) dengan batas `requestedStep <= pendingStep` agar logika langkah tertunda tidak memaksa pengguna maju saat sengaja mundur atau me-refresh pada langkah sebelumnya; menyinkronkan form Langkah 1 & Langkah 2 dari `savedProfile` (`syncFormsFromProfile`) saat pindah langkah lewat `goToStep` sehingga nilai tersimpan tetap terisi dan penyelesaian onboarding tetap hanya melalui tombol `"Selesai & Buka Dashboard"` di Langkah 3.
+- File diubah/dibuat: `src/app/onboarding/page.tsx`, `src/features/onboarding/components/onboarding-wizard.tsx`, `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: `npm run typecheck` lolos (`0` error); `npm run lint` lolos (`0` error, `0` warning); `npm run build` lolos (20 output statis/partial-prerender); pemeriksaan regex hex mentah di `src/` di luar `globals.css` menghasilkan `0` temuan; inspeksi Desktop (`1440x1024`) dan Mobile (`390x844`) mengonfirmasi penempatan `"Kembali"` di sisi kiri footer pada Langkah 2 dan Langkah 3 tanpa overlap; uji E2E browser + query DB pada akun `mindspace.s3back.179647@gmail.com` membuktikan: Langkah 1 tidak punya tombol `"Kembali"`, dari Langkah 3 (`Asia/Makassar`, `50`, `08:30-20:45`) klik `"Kembali"` -> `/onboarding?step=2` tetap bertahan saat reload dan nilai tersimpan tetap terisi, klik `"Kembali"` lagi -> `/onboarding?step=1` tetap bertahan saat reload dengan kedua consent tercentang, maju ulang & ubah isian Langkah 2 (`Asia/Jayapura`, `35`, `08:30-22:15`) -> tampil di ringkasan Langkah 3, klik `"Simpan & Lanjutkan Nanti"` -> `/dashboard` bertahan saat reload di sesi sama, `Keluar` lalu login ulang kembali ke `/onboarding` Langkah 3 dengan nilai baru, lalu `"Selesai & Buka Dashboard"` menyimpan `timezone = 'Asia/Jayapura'`, `focus_preference = 35`, `active_hours = {"start":"08:30","end":"22:15"}`, dan `onboarding_completed = true` di `public.profiles` (akun uji dibersihkan setelah uji).
+- Keputusan/asumsi yang diambil: Keputusan pemilik proyek menimpa frame Figma untuk menambahkan tombol `"Kembali"` gaya teks di Langkah 2 dan Langkah 3; navigasi `?step=` dibatasi maksimal `pendingStep` (`Math.min`/guard `requestedStep <= pendingStep`) agar pengguna tidak bisa meloncati persetujuan atau langkah wajib via URL.
+- Sisa pekerjaan dan catatan handoff: Perbaikan temuan test manual S3 selesai. Lanjutkan ke S4 (Task Management).
+
 ## Usulan Fitur di Luar Roadmap
 
 Usulan dicatat di sini dulu, mengikuti prosedur di `docs/ROADMAP.md` bagian "Menambah Fitur di Luar Daftar Ini". Belum ada usulan berarti belum ada yang boleh dikerjakan di luar daftar slice.
@@ -121,3 +131,4 @@ Usulan dicatat di sini dulu, mengikuti prosedur di `docs/ROADMAP.md` bagian "Men
 | Usulan | Sumber | Posisi/titik tempel | Dampak ke core | Status keputusan |
 | --- | --- | --- | --- | --- |
 | 2026-12-05 | Error `Date.now()` saat prerender `/onboarding` di `next dev` (`OnboardingGate` / `GoTrueClient.__loadSession`) | S2 | fatal | selesai |
+| 2026-12-06 | Wizard onboarding tidak punya tombol Kembali untuk mengoreksi isian langkah sebelumnya (keputusan pemilik proyek menimpa frame Figma) | S3 | kecil | selesai |
