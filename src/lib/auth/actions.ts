@@ -22,6 +22,7 @@ import {
   type VerifyOtpInput,
 } from "@/lib/auth/schemas";
 import { getPostAuthRedirectPath } from "@/lib/auth/session";
+import { clearOnboardingSkippedCookie } from "@/lib/profile/skip-cookie";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileRow } from "@/types/database";
 
@@ -166,6 +167,8 @@ export async function registerAction(
     };
   }
 
+  await clearOnboardingSkippedCookie();
+
   return {
     ok: true,
     redirectTo: getPostAuthRedirectPath(profile),
@@ -200,6 +203,7 @@ export async function loginAction(input: LoginInput): Promise<AuthActionResult> 
   }
 
   await clearRecoveryCookies();
+  await clearOnboardingSkippedCookie();
 
   const { data: existingProfile, error: profileFetchError } = await supabase
     .from("profiles")
@@ -258,6 +262,7 @@ export async function loginAction(input: LoginInput): Promise<AuthActionResult> 
 export async function logoutAction(): Promise<never> {
   const supabase = await createClient();
   await clearRecoveryCookies();
+  await clearOnboardingSkippedCookie();
   await supabase.auth.signOut();
   redirect("/login");
 }

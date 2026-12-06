@@ -4,6 +4,7 @@ import {
   RECOVERY_EMAIL_COOKIE,
   RECOVERY_VERIFIED_COOKIE,
 } from "@/lib/auth/recovery-constants";
+import { ONBOARDING_SKIP_COOKIE } from "@/lib/profile/skip-constants";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 
 const AUTH_ROUTES = new Set([
@@ -125,10 +126,14 @@ export async function proxy(request: NextRequest) {
       .eq("id", user.id)
       .maybeSingle<{ onboarding_completed: boolean }>();
 
+    const skippedUserId = request.cookies.get(ONBOARDING_SKIP_COOKIE)?.value;
+    const isOnboardingSkippedInSession = skippedUserId === user.id;
+
     const targetUrl = request.nextUrl.clone();
-    targetUrl.pathname = profile?.onboarding_completed
-      ? "/dashboard"
-      : "/onboarding";
+    targetUrl.pathname =
+      profile?.onboarding_completed || isOnboardingSkippedInSession
+        ? "/dashboard"
+        : "/onboarding";
     targetUrl.search = "";
     return redirectWithCookies(supabaseResponse, targetUrl);
   }

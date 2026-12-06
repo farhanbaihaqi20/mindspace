@@ -32,7 +32,7 @@ export async function getAuthenticatedSession(): Promise<AuthenticatedSession | 
   const { data: profile } = await supabase
     .from("profiles")
     .select(
-      "id, display_name, timezone, focus_preference, active_hours, onboarding_completed, created_at, updated_at",
+      "id, display_name, timezone, focus_preference, active_hours, onboarding_completed, consent_data_processing, consent_data_processing_at, consent_notifications, consent_notifications_at, created_at, updated_at",
     )
     .eq("id", user.id)
     .maybeSingle<ProfileRow>();

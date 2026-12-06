@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { AppShell } from "@/components/layout/app-shell";
 import { getRecoveryVerifiedUserId } from "@/lib/auth/recovery";
 import { getAuthenticatedSession } from "@/lib/auth/session";
+import { getOnboardingSkippedUserId } from "@/lib/profile/skip-cookie";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -30,12 +31,15 @@ async function AuthenticatedStudentShell({
     redirect("/reset-password");
   }
 
-  if (!session.profile?.onboarding_completed) {
+  const skippedUserId = await getOnboardingSkippedUserId();
+  const isOnboardingSkippedInSession = skippedUserId === session.user.id;
+
+  if (!session.profile?.onboarding_completed && !isOnboardingSkippedInSession) {
     redirect("/onboarding");
   }
 
   const displayName =
-    session.profile.display_name?.trim() ||
+    session.profile?.display_name?.trim() ||
     (typeof session.user.user_metadata?.display_name === "string"
       ? session.user.user_metadata.display_name.trim()
       : "") ||
@@ -47,7 +51,7 @@ async function AuthenticatedStudentShell({
       role="student"
       userName={displayName}
       userInitials={getInitials(displayName)}
-      timezoneLabel={session.profile.timezone || "Asia/Jakarta"}
+      timezoneLabel={session.profile?.timezone || "Asia/Jakarta"}
     >
       {children}
     </AppShell>

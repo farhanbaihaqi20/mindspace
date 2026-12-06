@@ -72,6 +72,10 @@ export type ProfileRow = {
   focus_preference: number | null;
   active_hours: ActiveHours | null;
   onboarding_completed: boolean;
+  consent_data_processing: boolean | null;
+  consent_data_processing_at: string | null;
+  consent_notifications: boolean | null;
+  consent_notifications_at: string | null;
   created_at: string;
   updated_at: string;
 };

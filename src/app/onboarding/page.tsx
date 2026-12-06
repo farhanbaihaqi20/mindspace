@@ -1,14 +1,14 @@
 import { Suspense } from "react";
-import Image from "next/image";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
-import { logoutAction } from "@/lib/auth/actions";
+import { OnboardingWizard } from "@/features/onboarding/components/onboarding-wizard";
 import { getRecoveryVerifiedUserId } from "@/lib/auth/recovery";
 import { getAuthenticatedSession } from "@/lib/auth/session";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { MaterialIcon } from "@/components/ui/material-icon";
-import { Pill } from "@/components/ui/pill";
+import {
+  DEFAULT_TIMEZONE,
+  getPendingOnboardingStep,
+} from "@/lib/profile/constants";
+import type { ProfileRow } from "@/types/database";
 
 async function OnboardingGate() {
   await connection();
@@ -27,57 +27,35 @@ async function OnboardingGate() {
     redirect("/dashboard");
   }
 
-  const displayName =
-    session.profile?.display_name?.trim() ||
-    (typeof session.user.user_metadata?.display_name === "string"
+  const fallbackName =
+    typeof session.user.user_metadata?.display_name === "string" &&
+    session.user.user_metadata.display_name.trim().length > 0
       ? session.user.user_metadata.display_name.trim()
-      : "") ||
-    "Mahasiswa";
+      : null;
+
+  const currentTime = new Date().toISOString();
+  const effectiveProfile: ProfileRow = session.profile ?? {
+    id: session.user.id,
+    display_name: fallbackName,
+    timezone: DEFAULT_TIMEZONE,
+    focus_preference: null,
+    active_hours: null,
+    onboarding_completed: false,
+    consent_data_processing: null,
+    consent_data_processing_at: null,
+    consent_notifications: null,
+    consent_notifications_at: null,
+    created_at: currentTime,
+    updated_at: currentTime,
+  };
+
+  const initialStep = getPendingOnboardingStep(effectiveProfile);
 
   return (
-    <div className="flex min-h-screen w-full flex-col bg-background px-4 py-6 lg:px-8 lg:py-8">
-      <header className="mx-auto flex w-full max-w-[1024px] items-center justify-between gap-4">
-        <div className="flex items-center gap-2">
-          <span className="text-[16px] leading-6 font-semibold text-ink">
-            MindSpace
-          </span>
-          <Pill variant="tint">Onboarding</Pill>
-        </div>
-        <form action={logoutAction}>
-          <Button type="submit" variant="outline" size="sm" className="h-9 px-3">
-            <MaterialIcon name="logout" size={18} />
-            <span>Keluar</span>
-          </Button>
-        </form>
-      </header>
-
-      <main className="mx-auto my-8 flex w-full max-w-[720px] flex-1 items-center justify-center">
-        <Card size="lg" tone="surface" className="flex w-full flex-col gap-6 p-6 lg:p-8">
-          <div className="flex items-center gap-4">
-            <div className="relative size-14 shrink-0 overflow-hidden rounded-full border border-border bg-tint/40">
-              <Image
-                src="/assets/mori/mori-wave.png"
-                alt="Maskot MORI"
-                width={56}
-                height={56}
-                className="size-full object-cover"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <h1 className="text-[22px] leading-7 font-semibold text-ink">
-                Halo, {displayName}! Kenali ritme harianmu
-              </h1>
-              <p className="text-[14px] leading-[22px] text-muted">
-                Pengaturan zona waktu, preferensi fokus, dan jam aktif untuk planner.
-              </p>
-            </div>
-          </div>
-          <div className="rounded-control border border-border bg-background p-4 text-[14px] leading-[22px] text-muted">
-            Langkah pengaturan awal tersedia pada tahap integrasi profil.
-          </div>
-        </Card>
-      </main>
-    </div>
+    <OnboardingWizard
+      initialProfile={effectiveProfile}
+      initialStep={initialStep}
+    />
   );
 }
 
