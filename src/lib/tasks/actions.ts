@@ -12,6 +12,7 @@ import {
   type TransitionTaskInput,
   type UpdateTaskInput,
 } from "@/lib/tasks/schemas";
+import { markPlansStale } from "@/lib/engine/stale";
 import { createClient } from "@/lib/supabase/server";
 import type { TaskRow } from "@/types/database";
 
@@ -193,8 +194,11 @@ export async function createTaskAction(
     };
   }
 
+  await markPlansStale(user.id, "Tugas baru ditambahkan setelah draft dibuat.");
+
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/planner");
 
   return {
     ok: true,
@@ -297,8 +301,11 @@ export async function updateTaskAction(
     };
   }
 
+  await markPlansStale(user.id, "Data tugas diperbarui setelah draft dibuat.");
+
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/planner");
 
   return {
     ok: true,
@@ -415,8 +422,11 @@ export async function transitionTaskStatusAction(
     };
   }
 
+  await markPlansStale(user.id, "Status tugas berubah setelah draft dibuat.");
+
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/planner");
 
   const statusMessages: Record<TransitionTaskInput["action"], string> = {
     start: "Tugas dimulai.",
@@ -495,8 +505,11 @@ export async function archiveTaskAction(
     };
   }
 
+  await markPlansStale(user.id, "Tugas diarsipkan setelah draft dibuat.");
+
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/planner");
 
   return {
     ok: true,
@@ -567,8 +580,11 @@ export async function unarchiveTaskAction(
     };
   }
 
+  await markPlansStale(user.id, "Tugas dipulihkan setelah draft dibuat.");
+
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
+  revalidatePath("/planner");
 
   return {
     ok: true,

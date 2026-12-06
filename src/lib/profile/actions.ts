@@ -13,6 +13,7 @@ import {
   clearOnboardingSkippedCookie,
   setOnboardingSkippedCookie,
 } from "@/lib/profile/skip-cookie";
+import { markPlansStale } from "@/lib/engine/stale";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileRow } from "@/types/database";
 
@@ -210,9 +211,23 @@ export async function updateProfileAction(
     };
   }
 
+  const rhythmChanged =
+    existingProfile.timezone !== updatedProfile.timezone ||
+    existingProfile.focus_preference !== updatedProfile.focus_preference ||
+    existingProfile.active_hours?.start !== updatedProfile.active_hours?.start ||
+    existingProfile.active_hours?.end !== updatedProfile.active_hours?.end;
+
+  if (rhythmChanged) {
+    await markPlansStale(
+      user.id,
+      "Preferensi ritme atau zona waktu profil berubah setelah draft dibuat.",
+    );
+  }
+
   revalidatePath("/onboarding");
   revalidatePath("/settings");
   revalidatePath("/dashboard");
+  revalidatePath("/planner");
 
   return {
     ok: true,

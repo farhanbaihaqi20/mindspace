@@ -15,6 +15,7 @@ import {
   type DeleteAvailabilityBlockInput,
   type UpdateAvailabilityBlockInput,
 } from "@/lib/availability/schemas";
+import { markPlansStale } from "@/lib/engine/stale";
 import { createClient } from "@/lib/supabase/server";
 import type { AvailabilityBlockRow } from "@/types/database";
 
@@ -218,6 +219,11 @@ export async function createAvailabilityBlockAction(
     };
   }
 
+  await markPlansStale(
+    user.id,
+    "Blok waktu tersedia ditambahkan setelah draft dibuat.",
+  );
+
   revalidatePath("/settings");
   revalidatePath("/planner");
 
@@ -349,6 +355,11 @@ export async function updateAvailabilityBlockAction(
     };
   }
 
+  await markPlansStale(
+    user.id,
+    "Blok waktu tersedia diperbarui setelah draft dibuat.",
+  );
+
   revalidatePath("/settings");
   revalidatePath("/planner");
 
@@ -417,6 +428,11 @@ export async function deleteAvailabilityBlockAction(
       message: GENERIC_NOT_FOUND_MESSAGE,
     };
   }
+
+  await markPlansStale(
+    user.id,
+    "Blok waktu tersedia dihapus setelah draft dibuat.",
+  );
 
   revalidatePath("/settings");
   revalidatePath("/planner");

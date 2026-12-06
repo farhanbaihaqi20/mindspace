@@ -10,6 +10,7 @@ import {
   upsertCheckinServerSchema,
   type UpsertCheckinInput,
 } from "@/lib/checkin/schemas";
+import { markPlansStale } from "@/lib/engine/stale";
 import { createClient } from "@/lib/supabase/server";
 import type { DailyCheckinRow } from "@/types/database";
 
@@ -201,8 +202,14 @@ export async function upsertDailyCheckinAction(
     };
   }
 
+  await markPlansStale(
+    user.id,
+    "Check-in harian diperbarui setelah draft dibuat.",
+  );
+
   revalidatePath("/checkin");
   revalidatePath("/dashboard");
+  revalidatePath("/planner");
 
   return {
     ok: true,
