@@ -131,28 +131,35 @@ export function AvailabilitySection({
   return (
     <section
       aria-labelledby="availability-section-title"
-      className="mx-auto flex w-full max-w-[832px] flex-col"
+      className="flex w-full flex-col"
     >
-      <Card size="lg" tone="surface" className="flex flex-col gap-5 p-6 lg:p-8">
+      <Card size="lg" tone="surface" className="flex flex-col gap-5 p-5 lg:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2
-                id="availability-section-title"
-                className="text-[18px] leading-[26px] font-semibold text-ink"
-              >
-                Waktu Tersedia
-              </h2>
-              <Pill variant="surface">{profileTimezone}</Pill>
+          <div className="flex items-start gap-3">
+            <div className="flex size-9 shrink-0 items-center justify-center rounded-control border border-border bg-tint/60 text-primary">
+              <MaterialIcon name="event_available" size={20} aria-hidden="true" />
             </div>
-            <p className="text-[14px] leading-[22px] text-muted">
-              Catat rentang tanggal dan waktu kosong sebagai acuan penyusunan
-              jadwal.
-            </p>
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2
+                  id="availability-section-title"
+                  className="text-[18px] leading-[26px] font-semibold text-ink"
+                >
+                  Waktu Tersedia
+                </h2>
+                <Pill variant="surface">{profileTimezone}</Pill>
+              </div>
+              <p className="text-[14px] leading-5 text-muted">
+                Catat rentang tanggal dan waktu kosong sebagai acuan penyusunan
+                jadwal.
+              </p>
+            </div>
           </div>
+
           <Button
             type="button"
             variant="primary"
+            size="default"
             onClick={() =>
               setFormDialogState({ open: true, mode: "create", block: null })
             }
@@ -182,32 +189,31 @@ export function AvailabilitySection({
         ) : null}
 
         {blocks.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-control border border-border bg-background/50 px-6 py-8 text-center">
-            <div className="flex size-11 items-center justify-center rounded-full border border-border bg-tint text-primary">
-              <MaterialIcon name="event_available" size={22} />
-            </div>
-            <div className="flex max-w-md flex-col gap-1">
-              <p className="text-[15px] leading-[22px] font-semibold text-ink">
+          <div className="flex flex-col items-start justify-between gap-4 border-t border-border pt-5 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-0.5">
+              <p className="text-[14px] leading-5 font-semibold text-ink">
                 Belum ada blok waktu tersedia
               </p>
-              <p className="text-[14px] leading-[22px] text-muted">
-                Tambahkan blok waktu kosong pertamamu agar jadwal dapat disusun
-                sesuai waktu luang yang sebenarnya.
+              <p className="text-[13px] leading-5 text-muted">
+                Tambahkan blok waktu kosong pertamamu untuk acuan penyusunan
+                jadwal.
               </p>
             </div>
             <Button
               type="button"
               variant="outline"
+              size="default"
               onClick={() =>
                 setFormDialogState({ open: true, mode: "create", block: null })
               }
+              className="w-full shrink-0 sm:w-auto"
             >
               <MaterialIcon name="add" size={18} />
               <span>Tambah Blok Pertama</span>
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className="divide-y divide-border border-t border-border">
             {blocks.map((block) => {
               const rangeLabel = formatAvailabilityRangeLabel(
                 block.starts_at,
@@ -222,7 +228,7 @@ export function AvailabilitySection({
               return (
                 <div
                   key={block.id}
-                  className="flex flex-col gap-3 rounded-control border border-border bg-background/50 p-4 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-3 py-4 first:pt-4 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                 >
                   <div className="flex min-w-0 flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">

@@ -68,23 +68,23 @@ async function SettingsContent() {
     .returns<AvailabilityBlockRow[]>();
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      <SettingsForm
-        initialProfile={effectiveProfile}
-        fallbackDisplayName={fallbackDisplayName}
-      />
-      <AvailabilitySection
-        initialBlocks={blocksError ? [] : (blocks ?? [])}
-        profileTimezone={profileTimezone}
-        defaultStartLocal={defaultStartLocal}
-        defaultEndLocal={defaultEndLocal}
-        initialLoadError={
-          blocksError
-            ? "Gagal memuat daftar blok waktu tersedia. Silakan coba lagi."
-            : null
-        }
-      />
-    </div>
+    <SettingsForm
+      initialProfile={effectiveProfile}
+      fallbackDisplayName={fallbackDisplayName}
+      availabilitySlot={
+        <AvailabilitySection
+          initialBlocks={blocksError ? [] : (blocks ?? [])}
+          profileTimezone={profileTimezone}
+          defaultStartLocal={defaultStartLocal}
+          defaultEndLocal={defaultEndLocal}
+          initialLoadError={
+            blocksError
+              ? "Gagal memuat daftar blok waktu tersedia. Silakan coba lagi."
+              : null
+          }
+        />
+      }
+    />
   );
 }
 
@@ -99,25 +99,43 @@ function SettingsPageSkeleton() {
         <div className="h-8 w-56 rounded-control bg-tint" />
         <div className="h-5 w-80 max-w-full rounded-control bg-tint" />
       </div>
-      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 lg:p-8">
-        <div className="h-6 w-44 rounded-control bg-tint" />
-        <div className="h-11 w-full rounded-control bg-background" />
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="h-11 w-full rounded-control bg-background" />
-          <div className="h-11 w-full rounded-control bg-background" />
+
+      {/* Profil & Preferensi skeletons */}
+      {[1, 2].map((section) => (
+        <div
+          key={section}
+          className="flex flex-col gap-5 rounded-card border border-border bg-surface p-5 lg:p-6"
+        >
+          <div className="flex items-start gap-3">
+            <div className="size-9 rounded-control bg-tint" />
+            <div className="flex flex-col gap-1.5">
+              <div className="h-5 w-36 rounded-control bg-tint" />
+              <div className="h-4 w-64 max-w-full rounded-control bg-tint" />
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 border-t border-border pt-4 md:grid-cols-2">
+            <div className="h-11 rounded-control bg-background" />
+            <div className="h-11 rounded-control bg-background" />
+          </div>
         </div>
-      </div>
-      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 lg:p-8">
-        <div className="h-6 w-48 rounded-control bg-tint" />
-        <div className="h-24 w-full rounded-control bg-background" />
-      </div>
-      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-6 lg:p-8">
+      ))}
+
+      {/* Waktu Tersedia skeleton */}
+      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5 lg:p-6">
         <div className="flex items-center justify-between gap-4">
-          <div className="h-6 w-40 rounded-control bg-tint" />
+          <div className="h-6 w-44 rounded-control bg-tint" />
           <div className="h-11 w-32 rounded-control bg-tint" />
         </div>
-        <div className="h-20 w-full rounded-control bg-background" />
+        <div className="h-16 rounded-control bg-background" />
       </div>
+
+      {/* Privasi & Sesi skeletons */}
+      <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5 lg:p-6">
+        <div className="h-6 w-52 rounded-control bg-tint" />
+        <div className="h-12 rounded-control bg-background" />
+        <div className="h-12 rounded-control bg-background" />
+      </div>
+      <div className="h-20 rounded-card border border-border bg-surface p-5 lg:p-6" />
     </div>
   );
 }
