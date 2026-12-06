@@ -23,7 +23,14 @@ async function AuthenticatedContentShell({
     redirect("/reset-password");
   }
 
-  return <AppShell role="content-manager">{children}</AppShell>;
+  return (
+    <AppShell
+      role="content-manager"
+      timezoneLabel={session.profile?.timezone ?? ""}
+    >
+      {children}
+    </AppShell>
+  );
 }
 
 export default function ContentManagerLayout({

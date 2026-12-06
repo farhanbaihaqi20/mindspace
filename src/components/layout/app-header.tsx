@@ -14,11 +14,11 @@ type HeaderProps = {
 };
 
 export function Header({
-  dateLabel = "Sabtu, 5 Des 2026",
-  timezoneLabel = "Asia/Jakarta",
+  dateLabel = "",
+  timezoneLabel = "",
   userName = "Mahasiswa",
   userInitials = "MS",
-  compactDateLabel = "Sab, 5 Des",
+  compactDateLabel = "",
   mode = "student",
   showLogout = true,
 }: HeaderProps) {
@@ -32,7 +32,7 @@ export function Header({
           <p className="text-[14px] leading-5 font-medium text-ink">
             {isContentManager ? "Role: Content Manager (Opsional)" : dateLabel}
           </p>
-          {!isContentManager ? <Pill>{timezoneLabel}</Pill> : null}
+          {!isContentManager && timezoneLabel ? <Pill>{timezoneLabel}</Pill> : null}
         </div>
         <div className="flex items-center justify-end gap-2">
           {isContentManager ? (
@@ -72,7 +72,7 @@ export function Header({
           <span className="text-[12px] leading-4 font-medium tracking-[0.12px] text-muted">
             {isContentManager
               ? "Content Manager"
-              : `${compactDateLabel} · ${timezoneLabel}`}
+              : [compactDateLabel, timezoneLabel].filter(Boolean).join(" · ")}
           </span>
         </div>
         <div className="flex items-center gap-2">

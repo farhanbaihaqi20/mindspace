@@ -51,7 +51,7 @@ async function AuthenticatedStudentShell({
       role="student"
       userName={displayName}
       userInitials={getInitials(displayName)}
-      timezoneLabel={session.profile?.timezone || "Asia/Jakarta"}
+      timezoneLabel={session.profile?.timezone ?? ""}
     >
       {children}
     </AppShell>
