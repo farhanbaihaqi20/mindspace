@@ -268,7 +268,6 @@ export function TaskFormDialog({
             <Field
               label={`Tenggat Waktu (${timezone})`}
               htmlFor="task-deadline"
-              hint="Tanggal lewat tetap boleh disimpan dan ditandai Terlambat."
               error={form.formState.errors.deadlineLocal?.message}
             >
               <Input
@@ -282,7 +281,6 @@ export function TaskFormDialog({
             <Field
               label="Estimasi Durasi (menit)"
               htmlFor="task-estimated-minutes"
-              hint="Gunakan kelipatan 5 menit, maksimal 1440 menit."
               error={form.formState.errors.estimatedMinutes?.message}
             >
               <Input
@@ -322,7 +320,6 @@ export function TaskFormDialog({
             <Field
               label="Kesulitan"
               htmlFor="task-difficulty"
-              hint="Seberapa berat tugas ini terasa saat dikerjakan."
               error={form.formState.errors.difficulty?.message}
             >
               <select
@@ -342,7 +339,6 @@ export function TaskFormDialog({
             <Field
               label="Tingkat kepentingan"
               htmlFor="task-priority"
-              hint="Seberapa penting tugas ini didahulukan dibanding tugas lain."
               error={form.formState.errors.priority?.message}
             >
               <select

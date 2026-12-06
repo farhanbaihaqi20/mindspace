@@ -21,6 +21,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 | S3 | Onboarding dan profil dasar | selesai |
 | S4 | Task Management | selesai |
 | S4.1 | Polish UI/UX Task Management (arsip reversibel, dialog aksesibel, toast, hierarki visual) | selesai |
+| S4.2 | Tugas mikro Task Management: hapus hint statis form tugas (keputusan test manual pemilik proyek) | selesai |
 | S5 | Daily Check-in | selesai |
 | S5.1 | Polish UI/UX Daily Check-in (satu kolom, hapus panel duplikat, gerbang empty tunggal, muat ulang kontekstual) | selesai |
 | S6 | Availability Blocks | belum |
@@ -39,6 +40,8 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 S6 — Availability Blocks. Prasyarat S4 sudah terpenuhi.
 
 Catatan: S5.1 (polish UI/UX check-in dari temuan test manual pemilik proyek) selesai di branch `clara/s5-1-checkin-polish` dan menunggu review pemilik proyek; jangan merge tanpa persetujuannya. Slice berikutnya tetap S6.
+
+Catatan: S4.2 (tugas mikro hapus hint statis form tugas dari temuan test manual pemilik proyek) selesai di branch `clara/s4-2-task-form-lean` dan menunggu review pemilik proyek; jangan merge tanpa persetujuannya. Slice berikutnya tetap S6.
 
 ## Gerbang Keputusan yang Menunggu
 
@@ -69,6 +72,7 @@ Temuan dari test manual pemilik proyek dicatat di sini oleh agent pada sesi beri
 | 2026-12-06 | Audit UI/UX profesional S4: panel detail mobile menumpuk di bawah seluruh daftar tanpa scroll ke tampilan | S4 | kecil | selesai |
 | 2026-12-06 | Audit UI/UX profesional S4: meta kartu selesai kehilangan kesulitan/prioritas, chip filter tanpa jumlah, form tanpa hint pembeda Kesulitan vs Tingkat kepentingan, indikator fokus keyboard kartu/chip lemah, fallback loading halaman tasks bidang kosong | S4 | kecil | selesai |
 | 2026-12-06 | Test manual pemilik proyek atas S5: tampilan setelah check-in terasa penuh karena panel samping menduplikasi nilai kartu utama di semua tahap (summary, form, review), banner empty state tampil bersamaan dengan form, disclaimer non-diagnosis muncul 3 kali, dan tombol "Muat ulang" di header tidak pada tempatnya | S5 | kecil | selesai |
+| 2026-12-06 | Test manual pemilik proyek atas S4: teks hint statis di bawah field form Tambah/Edit Tugas (Tenggat Waktu, Estimasi Durasi, Kesulitan, Tingkat kepentingan) dinilai tidak perlu karena label field sudah cukup jelas dan hint hanya menambah kebisingan visual (Nielsen #8); keputusan pemilik proyek ini secara eksplisit membalik teks bantuan pembeda Kesulitan vs Tingkat kepentingan yang ditambahkan pada S4.1 | S4 | kecil | selesai |
 
 ## Log Sesi
 
@@ -199,3 +203,12 @@ Usulan dicatat di sini dulu, mengikuti prosedur di `docs/ROADMAP.md` bagian "Men
 - Verifikasi yang dijalankan dan hasilnya: di salinan lokal branch, `npm run typecheck` lolos (0 error); `npm run lint` lolos (0 error, 0 warning); `npm run build` dengan env dummy Supabase lolos (19 route termasuk `◐ /checkin`); baca ulang diff dan pencarian teks memastikan tidak ada sisa pemanggilan panel samping, tidak ada wrapper kotak bersarang tersisa, teks "Muat ulang" hanya tersisa sebagai aria-label/title tombol ikon summary, dan tidak ada hex mentah di luar `globals.css`. Uji visual live dan perbandingan screenshot Figma TIDAK dijalankan pada sesi ini (Netlify men-deploy master; branch ini belum ter-deploy), dicatat apa adanya sebagai kekurangan verifikasi, bukan diklaim lolos.
 - Keputusan/asumsi yang diambil: (1) Posisi slice mengikuti prosedur ROADMAP "Menambah Fitur di Luar Daftar Ini": S5.1 slice polish baru antara S5 dan S6 atas persetujuan eksplisit pemilik proyek, titik tempel hanya route /checkin, dampak core dinilai nihil. (2) Pengembangan desain kecil sesuai Aturan Desain: hanya token dan komponen yang sudah ada, tidak mengubah token warna/tipografi/spacing; penghapusan elemen duplikat adalah isi brief pemilik proyek sendiri. (3) Header halaman tetap selebar halaman seperti pola halaman lain; yang dipersempit ke satu kolom adalah konten tahap di bawahnya. (4) Bila refetch pada tahap summary menghasilkan data kosong, pengguna kini mendarat di gerbang empty state yang sama seperti kunjungan pertama; dinilai konsisten, bukan regresi, karena fungsi dan data tidak berubah.
 - Sisa pekerjaan dan catatan handoff: S5.1 selesai di branch `clara/s5-1-checkin-polish`, menunggu review dan uji visual pemilik proyek (preview deploy dari branch atau merge atas persetujuannya). Slice berikutnya tetap S6 (Availability Blocks).
+
+### 2026-12-06 — Slice S4.2 (Tugas Mikro Task Management: Hapus Hint Statis Form Tugas, branch `clara/s4-2-task-form-lean`)
+- Agent: Clara
+- Slice: S4.2 — Tugas mikro Task Management (penghapusan hint statis form tugas dari temuan test manual pemilik proyek atas S4, dikerjakan atas permintaan eksplisit pemilik proyek di branch baru; master tidak diubah, tidak ada merge)
+- Dikerjakan: Menghapus tepat 4 properti `hint=` statis pada pemanggilan komponen `Field` di `src/features/tasks/components/task-form-dialog.tsx`: field Tenggat Waktu ("Tanggal lewat tetap boleh disimpan dan ditandai Terlambat."), Estimasi Durasi ("Gunakan kelipatan 5 menit, maksimal 1440 menit."), Kesulitan ("Seberapa berat tugas ini terasa saat dikerjakan."), dan Tingkat kepentingan ("Seberapa penting tugas ini didahulukan dibanding tugas lain."). Acuan heuristik: Nielsen #8 Aesthetic & Minimalist Design (teks yang tidak menambah kejelasan dihapus). Label field, placeholder, nilai bawaan, validasi dan pesan error validasi, logika dialog, konfirmasi unsaved changes, dan komponen `Field` itu sendiri TIDAK berubah; pesan error tetap tampil saat input tidak sah karena `Field` me-render error dengan prioritas di atas hint.
+- File diubah/dibuat: `src/features/tasks/components/task-form-dialog.tsx`, `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: di salinan lokal branch, `npm run typecheck` lolos (0 error); `npm run lint` lolos (0 error, 0 warning); `npm run build` dengan env dummy Supabase lolos (19 route termasuk `◐ /tasks`); diff terhadap master memastikan perubahan hanya 4 baris `hint=` yang terhapus tanpa perubahan lain, dan pencarian teks memastikan keempat kalimat hint serta semua `hint=` sudah tidak ada di dialog. Uji visual live TIDAK dijalankan pada sesi ini (Netlify men-deploy master; branch ini belum ter-deploy), dicatat apa adanya sebagai kekurangan verifikasi, bukan diklaim lolos.
+- Keputusan/asumsi yang diambil: (1) PEMBALIKAN eksplisit item mikro S4.1: S4.1 menambahkan teks bantuan pembeda Kesulitan vs Tingkat kepentingan di form tugas; keputusan test manual pemilik proyek 2026-12-06 membaliknya, label field dinilai sudah cukup jelas, dan pembalikan ini dicatat apa adanya agar jejak keputusannya jelas. (2) Properti `hint` pada `Field` bersifat opsional (`hint?: string` di `src/components/ui/field.tsx`, hanya dibaca, tidak diubah), jadi penghapusan aman tanpa menyentuh komponen bersama dan tanpa file lain di luar scope.
+- Sisa pekerjaan dan catatan handoff: S4.2 selesai di branch `clara/s4-2-task-form-lean`, menunggu review dan uji visual pemilik proyek (preview deploy dari branch atau merge atas persetujuannya). Slice berikutnya tetap S6 (Availability Blocks).
