@@ -22,6 +22,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 | S4 | Task Management | selesai |
 | S4.1 | Polish UI/UX Task Management (arsip reversibel, dialog aksesibel, toast, hierarki visual) | selesai |
 | S5 | Daily Check-in | selesai |
+| S5.1 | Polish UI/UX Daily Check-in (satu kolom, hapus panel duplikat, gerbang empty tunggal, muat ulang kontekstual) | selesai |
 | S6 | Availability Blocks | belum |
 | S7 | Recommendation Engine (core) | belum |
 | S8 | Planner UI: review, accept, reject | belum |
@@ -36,6 +37,8 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 ## Slice Berikutnya
 
 S6 — Availability Blocks. Prasyarat S4 sudah terpenuhi.
+
+Catatan: S5.1 (polish UI/UX check-in dari temuan test manual pemilik proyek) selesai di branch `clara/s5-1-checkin-polish` dan menunggu review pemilik proyek; jangan merge tanpa persetujuannya. Slice berikutnya tetap S6.
 
 ## Gerbang Keputusan yang Menunggu
 
@@ -65,6 +68,7 @@ Temuan dari test manual pemilik proyek dicatat di sini oleh agent pada sesi beri
 | 2026-12-06 | Audit UI/UX profesional S4: banner sukses permanen tidak hilang sendiri dan menggeser layout | S4 | kecil | selesai |
 | 2026-12-06 | Audit UI/UX profesional S4: panel detail mobile menumpuk di bawah seluruh daftar tanpa scroll ke tampilan | S4 | kecil | selesai |
 | 2026-12-06 | Audit UI/UX profesional S4: meta kartu selesai kehilangan kesulitan/prioritas, chip filter tanpa jumlah, form tanpa hint pembeda Kesulitan vs Tingkat kepentingan, indikator fokus keyboard kartu/chip lemah, fallback loading halaman tasks bidang kosong | S4 | kecil | selesai |
+| 2026-12-06 | Test manual pemilik proyek atas S5: tampilan setelah check-in terasa penuh karena panel samping menduplikasi nilai kartu utama di semua tahap (summary, form, review), banner empty state tampil bersamaan dengan form, disclaimer non-diagnosis muncul 3 kali, dan tombol "Muat ulang" di header tidak pada tempatnya | S5 | kecil | selesai |
 
 ## Log Sesi
 
@@ -186,3 +190,12 @@ Usulan dicatat di sini dulu, mengikuti prosedur di `docs/ROADMAP.md` bagian "Men
 | --- | --- | --- | --- | --- |
 | 2026-12-05 | Error `Date.now()` saat prerender `/onboarding` di `next dev` (`OnboardingGate` / `GoTrueClient.__loadSession`) | S2 | fatal | selesai |
 | 2026-12-06 | Wizard onboarding tidak punya tombol Kembali untuk mengoreksi isian langkah sebelumnya (keputusan pemilik proyek menimpa frame Figma) | S3 | kecil | selesai |
+
+### 2026-12-06 — Slice S5.1 (Polish UI/UX Daily Check-in, branch `clara/s5-1-checkin-polish`)
+- Agent: Clara
+- Slice: S5.1 — Polish UI/UX Daily Check-in (slice polish baru di antara S5 dan S6, dari temuan test manual pemilik proyek atas S5, dikerjakan atas permintaan eksplisit pemilik proyek di branch baru; master tidak diubah, tidak ada merge)
+- Dikerjakan: Merestruktur halaman `/checkin` menjadi satu kolom terpusat `max-w-[760px]` di semua tahap dan menghapus total panel samping ("Ringkasan Sementara" / "Tentang Check-in Harian") yang menduplikasi nilai kartu utama; menjadikan empty state gerbang tunggal (hanya kartu empty yang tampil sebelum "Mulai Check-in" ditekan, form tersembunyi); menghapus tombol "Muat ulang" dari header dan menggantinya dengan tombol ikon-saja ghost (aria-label/title "Muat ulang data check-in", ikon berputar saat pending, handler `handleRefetchCheckin` yang sama) yang menempel di kanan teks "Terakhir diperbarui" pada kartu summary; menyederhanakan pill header menjadi "Sukarela" saja dan menghapus state `localDate` yang menjadi yatim (sumber tanggal tampil tetap `dateLabel`); meratakan tabel nilai review dan summary (wrapper kotak bersarang `rounded-control border bg-background` diganti `divide-y divide-border`, `SummaryMetricRow` tanpa border ganda, padding `py-3`); menyisakan disclaimer maksimal dua tempat (subtitle header dan satu baris teks kecil muted di bawah tabel summary), serta memindahkan pesan "Semua isian bersifat opsional..." menjadi satu baris teks bantuan kecil di form; menyelaraskan skeleton loading `page.tsx` ke layout satu kolom. Acuan heuristik: Nielsen #8 Aesthetic & Minimalist Design (informasi duplikat dihapus, satu sumber kebenaran visual per informasi) dan konsistensi pola antar tahap. Alur 3 tahap, seluruh handler/logika form/upsert/refetch/toast, label skala dan mood, validasi, `ScaleInput`, dan perilaku keyboard TIDAK berubah; tidak ada file `src/lib/checkin/*` yang disentuh.
+- File diubah/dibuat: `src/features/checkin/components/checkin-workspace.tsx`, `src/app/(app)/checkin/page.tsx` (hanya skeleton loading), `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: di salinan lokal branch, `npm run typecheck` lolos (0 error); `npm run lint` lolos (0 error, 0 warning); `npm run build` dengan env dummy Supabase lolos (19 route termasuk `◐ /checkin`); baca ulang diff dan pencarian teks memastikan tidak ada sisa pemanggilan panel samping, tidak ada wrapper kotak bersarang tersisa, teks "Muat ulang" hanya tersisa sebagai aria-label/title tombol ikon summary, dan tidak ada hex mentah di luar `globals.css`. Uji visual live dan perbandingan screenshot Figma TIDAK dijalankan pada sesi ini (Netlify men-deploy master; branch ini belum ter-deploy), dicatat apa adanya sebagai kekurangan verifikasi, bukan diklaim lolos.
+- Keputusan/asumsi yang diambil: (1) Posisi slice mengikuti prosedur ROADMAP "Menambah Fitur di Luar Daftar Ini": S5.1 slice polish baru antara S5 dan S6 atas persetujuan eksplisit pemilik proyek, titik tempel hanya route /checkin, dampak core dinilai nihil. (2) Pengembangan desain kecil sesuai Aturan Desain: hanya token dan komponen yang sudah ada, tidak mengubah token warna/tipografi/spacing; penghapusan elemen duplikat adalah isi brief pemilik proyek sendiri. (3) Header halaman tetap selebar halaman seperti pola halaman lain; yang dipersempit ke satu kolom adalah konten tahap di bawahnya. (4) Bila refetch pada tahap summary menghasilkan data kosong, pengguna kini mendarat di gerbang empty state yang sama seperti kunjungan pertama; dinilai konsisten, bukan regresi, karena fungsi dan data tidak berubah.
+- Sisa pekerjaan dan catatan handoff: S5.1 selesai di branch `clara/s5-1-checkin-polish`, menunggu review dan uji visual pemilik proyek (preview deploy dari branch atau merge atas persetujuannya). Slice berikutnya tetap S6 (Availability Blocks).

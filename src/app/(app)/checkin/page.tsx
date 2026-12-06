@@ -65,34 +65,26 @@ function CheckinPageSkeleton() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
-        <div className="flex flex-col gap-6 rounded-card border border-border bg-surface p-4 lg:p-6">
-          {[1, 2, 3, 4].map((row) => (
-            <div key={row} className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="h-5 w-36 rounded-badge bg-tint" />
-                <div className="h-4 w-44 rounded-badge bg-tint" />
-              </div>
-              <div className="grid grid-cols-5 gap-2">
-                {[1, 2, 3, 4, 5].map((item) => (
-                  <div
-                    key={item}
-                    className="h-11 rounded-control bg-background"
-                  />
-                ))}
-              </div>
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6 rounded-card border border-border bg-surface p-4 lg:p-6">
+        {[1, 2, 3, 4].map((row) => (
+          <div key={row} className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="h-5 w-36 rounded-badge bg-tint" />
+              <div className="h-4 w-44 rounded-badge bg-tint" />
             </div>
-          ))}
-          <div className="flex flex-col gap-2 border-t border-border pt-4">
-            <div className="h-5 w-40 rounded-badge bg-tint" />
-            <div className="h-11 w-48 rounded-control bg-background" />
+            <div className="grid grid-cols-5 gap-2">
+              {[1, 2, 3, 4, 5].map((item) => (
+                <div
+                  key={item}
+                  className="h-11 rounded-control bg-background"
+                />
+              ))}
+            </div>
           </div>
-        </div>
-
-        <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-4 lg:p-6">
-          <div className="h-6 w-48 rounded-control bg-tint" />
-          <div className="h-40 rounded-control bg-background" />
-          <div className="h-14 rounded-control bg-tint/60" />
+        ))}
+        <div className="flex flex-col gap-2 border-t border-border pt-4">
+          <div className="h-5 w-40 rounded-badge bg-tint" />
+          <div className="h-11 w-48 rounded-control bg-background" />
         </div>
       </div>
     </div>
