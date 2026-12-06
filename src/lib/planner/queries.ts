@@ -1,6 +1,9 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { addDays, differenceInCalendarDays, format } from "date-fns";
+import { formatInTimeZone, fromZonedTime } from "date-fns-tz";
+import { id as idLocale } from "date-fns/locale";
 import { AVAILABILITY_SELECT_COLUMNS } from "@/lib/availability/constants";
 import {
   resolveEngineActiveHours,
@@ -14,6 +17,8 @@ import type {
   UsableWindowSnapshot,
 } from "@/lib/engine/types";
 import {
+  formatPlanDateLabel,
+  getPlannerTodayDate,
   SCHEDULE_ITEM_SELECT_COLUMNS,
   SCHEDULE_PLAN_SELECT_COLUMNS,
 } from "@/lib/planner/constants";
@@ -45,12 +50,21 @@ export type PlannerPlanBundle = {
   checkinFallbackLabel: string | null;
 };
 
+export type NearestAvailableDate = {
+  date: string;
+  label: string;
+  shortLabel: string;
+  totalMinutes: number;
+};
+
 export type PlannerDayData = {
   planDate: string;
+  todayLocalDate: string;
   timezone: string;
   focusPreference: number;
   activeHours: ActiveHours;
   usableWindowsForDate: UsableWindowSnapshot[];
+  nearestAvailableDates: NearestAvailableDate[];
   activeTaskCount: number;
   acceptedPlan: PlannerPlanBundle | null;
   draftPlan: PlannerPlanBundle | null;
@@ -235,21 +249,106 @@ export async function loadPlannerDayData(params: {
     }
   }
 
+  const allAvailabilityBlocks = availabilityResult.data ?? [];
+
   const { usableSnapshots } = intersectAvailabilityWithActiveHours({
-    availabilityBlocks: availabilityResult.data ?? [],
+    availabilityBlocks: allAvailabilityBlocks,
     planDate,
     timezone: tzResolved.timezone,
     activeHours: activeHoursResolved.activeHours,
+  });
+
+  const candidateDateSet = new Set<string>();
+  for (const block of allAvailabilityBlocks) {
+    const startLocalDate = formatInTimeZone(
+      new Date(block.starts_at),
+      tzResolved.timezone,
+      "yyyy-MM-dd",
+    );
+    const endLocalDate = formatInTimeZone(
+      new Date(block.ends_at),
+      tzResolved.timezone,
+      "yyyy-MM-dd",
+    );
+
+    let cursor = startLocalDate;
+    for (let guard = 0; guard < 14; guard += 1) {
+      if (cursor !== planDate) {
+        candidateDateSet.add(cursor);
+      }
+      if (cursor >= endLocalDate) break;
+      const [y, m, d] = cursor.split("-").map(Number);
+      cursor = format(addDays(new Date(Date.UTC(y, m - 1, d)), 1), "yyyy-MM-dd");
+    }
+  }
+
+  const [planYear] = planDate.split("-");
+  const parseUtcDate = (dateStr: string) => {
+    const [y, m, d] = dateStr.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, d));
+  };
+  const planUtcDate = parseUtcDate(planDate);
+
+  const nearestAvailableDates: NearestAvailableDate[] = [];
+  for (const candidateDate of candidateDateSet) {
+    const { usableSnapshots: candidateWindows } =
+      intersectAvailabilityWithActiveHours({
+        availabilityBlocks: allAvailabilityBlocks,
+        planDate: candidateDate,
+        timezone: tzResolved.timezone,
+        activeHours: activeHoursResolved.activeHours,
+      });
+
+    if (candidateWindows.length === 0) continue;
+
+    const totalMinutes = candidateWindows.reduce(
+      (sum, w) => sum + w.minutes,
+      0,
+    );
+    const zonedMidday = fromZonedTime(
+      `${candidateDate}T12:00:00`,
+      tzResolved.timezone,
+    );
+    const [candYear] = candidateDate.split("-");
+    const shortLabel = formatInTimeZone(
+      zonedMidday,
+      tzResolved.timezone,
+      candYear === planYear ? "d MMM" : "d MMM yyyy",
+      { locale: idLocale },
+    );
+
+    nearestAvailableDates.push({
+      date: candidateDate,
+      label: formatPlanDateLabel(candidateDate, tzResolved.timezone),
+      shortLabel,
+      totalMinutes,
+    });
+  }
+
+  nearestAvailableDates.sort((a, b) => {
+    const diffA = Math.abs(
+      differenceInCalendarDays(parseUtcDate(a.date), planUtcDate),
+    );
+    const diffB = Math.abs(
+      differenceInCalendarDays(parseUtcDate(b.date), planUtcDate),
+    );
+    if (diffA !== diffB) return diffA - diffB;
+    const aFuture = a.date >= planDate ? 0 : 1;
+    const bFuture = b.date >= planDate ? 0 : 1;
+    if (aFuture !== bFuture) return aFuture - bFuture;
+    return a.date.localeCompare(b.date);
   });
 
   return {
     error: false,
     data: {
       planDate,
+      todayLocalDate: getPlannerTodayDate(tzResolved.timezone),
       timezone: tzResolved.timezone,
       focusPreference: focusResolved.minutes,
       activeHours: activeHoursResolved.activeHours,
       usableWindowsForDate: usableSnapshots,
+      nearestAvailableDates: nearestAvailableDates.slice(0, 3),
       activeTaskCount,
       acceptedPlan: acceptedBundle,
       draftPlan: draftBundle,

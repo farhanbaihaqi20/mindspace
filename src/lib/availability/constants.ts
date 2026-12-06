@@ -98,3 +98,70 @@ export function formatAvailabilityCollisionMessage(
   }
   return `Waktu bertabrakan dengan blok pada ${rangeText}.`;
 }
+
+export function getAvailabilityShortTimezoneTag(
+  timezone: string,
+  referenceDate: Date = new Date(),
+): string {
+  const safeTz = resolveAvailabilityTimezone(timezone);
+  if (safeTz === "Asia/Jakarta") return "WIB";
+  if (safeTz === "Asia/Makassar") return "WITA";
+  if (safeTz === "Asia/Jayapura") return "WIT";
+  return formatInTimeZone(referenceDate, safeTz, "zzz");
+}
+
+/**
+ * Adds 2 hours to a HH:mm string, capped at 23:59 on the same day.
+ */
+export function addTwoHoursCappedAtSameDay(startTime: string): string {
+  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startTime)) {
+    return startTime;
+  }
+  const [hours, minutes] = startTime.split(":").map(Number);
+  const totalMinutes = Math.min(23 * 60 + 59, hours * 60 + minutes + 120);
+  const nextHours = String(Math.floor(totalMinutes / 60)).padStart(2, "0");
+  const nextMinutes = String(totalMinutes % 60).padStart(2, "0");
+  return `${nextHours}:${nextMinutes}`;
+}
+
+export function formatAvailabilityLivePreview(params: {
+  date: string;
+  startTime: string;
+  endTime: string;
+  timezone: string;
+}): string | null {
+  const { date, startTime, endTime, timezone } = params;
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(startTime) ||
+    !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(endTime) ||
+    endTime <= startTime
+  ) {
+    return null;
+  }
+
+  try {
+    const safeTz = resolveAvailabilityTimezone(timezone);
+    const startsAtIso = localDateTimeInputToUtcIso(`${date}T${startTime}`, safeTz);
+    const endsAtIso = localDateTimeInputToUtcIso(`${date}T${endTime}`, safeTz);
+    if (Date.parse(endsAtIso) <= Date.parse(startsAtIso)) {
+      return null;
+    }
+
+    const durationLabel = formatAvailabilityDurationLabel(startsAtIso, endsAtIso);
+    const zonedMidday = fromZonedTime(`${date}T12:00:00`, safeTz);
+    const dayDateLabel = formatInTimeZone(
+      zonedMidday,
+      safeTz,
+      "EEEE, d MMM yyyy",
+      { locale: idLocale },
+    );
+    const startDot = startTime.replace(":", ".");
+    const endDot = endTime.replace(":", ".");
+    const tzTag = getAvailabilityShortTimezoneTag(safeTz, new Date(startsAtIso));
+
+    return `Durasi: ${durationLabel} · ${dayDateLabel} · ${startDot}-${endDot} ${tzTag}`;
+  } catch {
+    return null;
+  }
+}

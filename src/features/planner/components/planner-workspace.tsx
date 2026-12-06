@@ -3,28 +3,33 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { addDays, format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { EditDraftDialog } from "@/features/planner/components/edit-draft-dialog";
+import { FeasibilityCard } from "@/features/planner/components/feasibility-card";
 import { PlanRow } from "@/features/planner/components/plan-row";
 import { RejectPlanDialog } from "@/features/planner/components/reject-plan-dialog";
-import { isValidCalendarDate } from "@/lib/engine/engine";
+import { AvailabilityFormDialog } from "@/features/settings/components/availability-form-dialog";
+import { addTwoHoursCappedAtSameDay } from "@/lib/availability/constants";
 import { generatePlanAction } from "@/lib/engine/actions";
+import { isValidCalendarDate } from "@/lib/engine/engine";
 import {
   acceptPlanAction,
   getPlannerDataAction,
 } from "@/lib/planner/actions";
 import {
-  FEASIBILITY_STATUS_LABELS,
   formatPlanDateLabel,
   formatPlanTimeRange,
   formatPlanTimestampLabel,
   getShortTimezoneTag,
 } from "@/lib/planner/constants";
 import type { PlannerDayData, PlannerPlanBundle } from "@/lib/planner/queries";
+import { cn } from "@/lib/utils";
 import type { ScheduleItemRow } from "@/types/database";
 
 type PlannerWorkspaceProps = {
@@ -32,10 +37,32 @@ type PlannerWorkspaceProps = {
   initialLoadError?: string | null;
 };
 
+function addCalendarDays(dateStr: string, days: number): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return format(addDays(new Date(Date.UTC(y, m - 1, d)), days), "yyyy-MM-dd");
+}
+
+function getDefaultBlockRangeForPlanner(
+  planDate: string,
+  activeHours: { start: string; end: string },
+): { defaultStartLocal: string; defaultEndLocal: string } {
+  const twoHoursAfterStart = addTwoHoursCappedAtSameDay(activeHours.start);
+  const endTime =
+    twoHoursAfterStart <= activeHours.end
+      ? twoHoursAfterStart
+      : activeHours.end;
+  return {
+    defaultStartLocal: `${planDate}T${activeHours.start}`,
+    defaultEndLocal: `${planDate}T${endTime}`,
+  };
+}
+
 export function PlannerWorkspace({
   initialData,
   initialLoadError = null,
 }: PlannerWorkspaceProps) {
+  const router = useRouter();
   const [data, setData] = React.useState<PlannerDayData>(initialData);
   const [selectedDate, setSelectedDate] = React.useState<string>(
     initialData.planDate,
@@ -50,6 +77,9 @@ export function PlannerWorkspace({
   const [isAccepting, setIsAccepting] = React.useState(false);
   const [showAcceptedItemsWithDraft, setShowAcceptedItemsWithDraft] =
     React.useState(false);
+  const [inputSummaryExpandedMobile, setInputSummaryExpandedMobile] =
+    React.useState(false);
+  const [isAddBlockOpen, setIsAddBlockOpen] = React.useState(false);
 
   const [rejectTarget, setRejectTarget] = React.useState<{
     planId: string;
@@ -104,6 +134,12 @@ export function PlannerWorkspace({
     if (isValidCalendarDate(nextDate)) {
       void loadDate(nextDate);
     }
+  }
+
+  function handleSelectDate(nextDate: string) {
+    if (!isValidCalendarDate(nextDate)) return;
+    setSelectedDate(nextDate);
+    void loadDate(nextDate);
   }
 
   async function handleGeneratePlan() {
@@ -171,66 +207,106 @@ export function PlannerWorkspace({
     (item) => item.item_type === "focus",
   );
 
-  const headerStatusBadge = data.draftPlan ? (
-    <span className="inline-flex h-6 shrink-0 items-center rounded-badge border border-border bg-sand/40 px-2 text-[12px] leading-4 font-medium text-ink">
-      Draft v{data.draftPlan.plan.version} · Belum Aktif
-    </span>
-  ) : data.acceptedPlan ? (
-    <Badge variant="completed">
-      Accepted v{data.acceptedPlan.plan.version}
-    </Badge>
-  ) : (
-    <Badge variant="outline">Belum Ada Rencana</Badge>
-  );
-
   const displayFeasibility =
     data.draftPlan?.feasibility ?? data.acceptedPlan?.feasibility ?? null;
 
   const formattedPlanDate = formatPlanDateLabel(data.planDate, data.timezone);
   const timezoneTag = getShortTimezoneTag(data.timezone);
+  const hasUsableWindows = data.usableWindowsForDate.length > 0;
+  const quickDateChips = React.useMemo(
+    () => [
+      { label: "Hari ini", date: data.todayLocalDate },
+      { label: "Besok", date: addCalendarDays(data.todayLocalDate, 1) },
+      { label: "Lusa", date: addCalendarDays(data.todayLocalDate, 2) },
+    ],
+    [data.todayLocalDate],
+  );
+  const defaultBlockRange = React.useMemo(
+    () => getDefaultBlockRangeForPlanner(data.planDate, data.activeHours),
+    [data.activeHours, data.planDate],
+  );
+
+  // Concise mobile 1-line summary for Ringkasan Input
+  const checkinShortLabel = (() => {
+    const status = activeBundle?.snapshot.checkin?.status;
+    const dateUsed = activeBundle?.snapshot.checkin?.local_date;
+    if (status === "none") return "Tanpa check-in hari ini";
+    if (status === "historical" && dateUsed) return `Check-in ${dateUsed}`;
+    if (status === "current") return "Check-in hari ini";
+    if (status === "partial_empty") return "Check-in parsial";
+    return "Check-in opsional";
+  })();
+
+  const blockShortLabel =
+    data.usableWindowsForDate.length === 1
+      ? `Blok ${formatPlanTimeRange(
+          data.usableWindowsForDate[0].starts_at,
+          data.usableWindowsForDate[0].ends_at,
+          data.timezone,
+        )}`
+      : `${data.usableWindowsForDate.length} blok waktu`;
+
+  const mobileCompactSummary = `${checkinShortLabel} · ${blockShortLabel} · ${data.activeTaskCount} tugas aktif`;
+  const showFullInputOnMobile = !hasUsableWindows || inputSummaryExpandedMobile;
+
+  // Concise status phrase for sticky mobile bottom bar
+  const stickyStatusPhrase = data.draftPlan
+    ? data.draftPlan.isStale
+      ? `Draft v${data.draftPlan.plan.version} · Perlu diperbarui`
+      : `Draft v${data.draftPlan.plan.version} · Belum aktif`
+    : data.acceptedPlan
+      ? `Rencana Aktif v${data.acceptedPlan.plan.version}`
+      : "Belum ada rencana";
+
+  const generateDisabled =
+    isGenerating || isLoadingDate || isAccepting || !hasUsableWindows;
+
+  const generateButtonLabel = isGenerating
+    ? "Menyusun Rencana..."
+    : activeBundle
+      ? "Generate Draft Ulang"
+      : "Generate Plan";
 
   return (
-    <div className="flex w-full flex-col gap-6">
-      {/* Header row (matching Figma 7:663) */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-[24px] leading-8 font-semibold text-ink lg:text-[28px] lg:leading-9">
-              Adaptive Planner
-            </h1>
-            {headerStatusBadge}
-          </div>
-          <p className="text-[14px] leading-[22px] text-muted">
-            Rekomendasi jadwal disusun dari tugas aktif, waktu tersedia, dan
-            kapasitas energimu.
-          </p>
-        </div>
+    <div className="flex w-full flex-col gap-5 pb-24 lg:gap-6 lg:pb-0">
+      {/* Header row (no duplicate status badge next to title) */}
+      <div className="flex flex-col gap-1">
+        <h1 className="text-[24px] leading-8 font-semibold text-ink lg:text-[28px] lg:leading-9">
+          Adaptive Planner
+        </h1>
+        <p className="text-[14px] leading-[22px] text-muted">
+          Rekomendasi jadwal disusun dari tugas aktif, waktu tersedia, dan
+          kapasitas energimu.
+        </p>
+      </div>
 
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="planner-date-input"
-              className="text-[12px] leading-4 font-medium text-muted"
-            >
-              Tanggal Rencana ({timezoneTag})
-            </label>
-            <Input
-              id="planner-date-input"
-              type="date"
-              value={selectedDate}
-              onChange={handleDateChange}
-              disabled={isLoadingDate || isGenerating}
-              className="h-11 w-[170px]"
-            />
-          </div>
+      {/* Borderless date toolbar: 2-row grid on mobile (<1024px), single row on desktop */}
+      <div className="flex flex-col gap-3 border-b border-border pb-4 lg:flex-row lg:items-center lg:justify-between">
+        {/* Mobile Row 1 / Desktop Left */}
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 lg:flex lg:flex-wrap lg:items-center lg:gap-3">
+          <label
+            htmlFor="planner-date-input"
+            className="text-[14px] leading-[22px] font-semibold text-ink lg:leading-5"
+          >
+            Jadwal untuk Tanggal · {timezoneTag}
+          </label>
+          <Input
+            id="planner-date-input"
+            type="date"
+            value={selectedDate}
+            onChange={handleDateChange}
+            disabled={isLoadingDate || isGenerating}
+            className="h-11 w-[142px] px-2.5 text-[14px] lg:h-10 lg:w-[164px] lg:px-4"
+          />
           <Button
             type="button"
             variant="ghost"
             size="icon"
             aria-label="Muat ulang data planner"
             title="Muat ulang data planner"
-            onClick={() => void loadDate(selectedDate)}
+            onClick={() => void loadDate(data.planDate)}
             disabled={isLoadingDate || isGenerating}
+            className="size-11 lg:hidden"
           >
             <MaterialIcon
               name="refresh"
@@ -239,199 +315,61 @@ export function PlannerWorkspace({
             />
           </Button>
         </div>
+
+        {/* Mobile Row 2 / Desktop Chips + Refresh */}
+        <div className="flex items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label="Pilih tanggal cepat"
+            className="flex flex-nowrap items-center gap-2 overflow-x-auto pb-0.5 lg:overflow-visible lg:pb-0"
+          >
+            {quickDateChips.map((chip) => {
+              const isActive = data.planDate === chip.date;
+              return (
+                <button
+                  key={chip.label}
+                  type="button"
+                  aria-pressed={isActive}
+                  disabled={isLoadingDate || isGenerating}
+                  onClick={() => handleSelectDate(chip.date)}
+                  className={cn(
+                    "inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-pill border px-4 text-[14px] leading-5 font-medium transition-colors cursor-pointer disabled:pointer-events-none disabled:opacity-50 lg:min-h-0 lg:h-9 lg:px-3 lg:text-[13px] lg:leading-4",
+                    isActive
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-surface text-ink hover:bg-tint/60",
+                  )}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Muat ulang data planner"
+            title="Muat ulang data planner"
+            onClick={() => void loadDate(data.planDate)}
+            disabled={isLoadingDate || isGenerating}
+            className="hidden size-9 lg:inline-flex"
+          >
+            <MaterialIcon
+              name="refresh"
+              size={18}
+              className={isLoadingDate ? "animate-spin" : undefined}
+            />
+          </Button>
+        </div>
       </div>
 
-      {/* Main grid: Left summary & feasibility + Right timeline */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(300px,355px)_minmax(0,1fr)]">
-        {/* Left column */}
-        <div className="flex flex-col gap-4">
-          <Card
-            size="lg"
-            tone="surface"
-            className="flex flex-col gap-4 border-[1.5px] border-primary/75 p-5 lg:p-6"
-          >
-            <div className="flex items-center gap-3">
-              <div className="relative size-12 shrink-0 overflow-hidden rounded-full border border-border bg-tint">
-                <Image
-                  src="/assets/mori/mori-calm.png"
-                  alt="MORI Adaptive Planner"
-                  fill
-                  sizes="48px"
-                  className="object-cover"
-                />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h2 className="text-[16px] leading-6 font-semibold text-ink">
-                  Ringkasan Input
-                </h2>
-                <p className="text-[12px] leading-4 font-medium text-muted">
-                  {formattedPlanDate}
-                </p>
-              </div>
-            </div>
-
-            <div className="rounded-control border border-border bg-tint p-3 text-[13px] leading-5 text-ink">
-              <p>{checkinSummaryText}</p>
-              <p className="mt-1.5 text-[12px] leading-4 text-muted">
-                Preferensi {data.focusPreference} menit fokus · Jam aktif{" "}
-                {data.activeHours.start}–{data.activeHours.end} ·{" "}
-                {data.activeTaskCount} tugas aktif
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[14px] leading-5 font-medium text-ink">
-                  Blok Waktu Tersedia
-                </p>
-                <Link
-                  href="/settings"
-                  className="text-[12px] leading-4 font-medium text-primary hover:underline"
-                >
-                  Atur
-                </Link>
-              </div>
-
-              {data.usableWindowsForDate.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {data.usableWindowsForDate.map((win) => (
-                    <div
-                      key={`${win.source_block_id}-${win.starts_at}`}
-                      className="flex items-center justify-between gap-2 rounded-control border border-border bg-background px-3 py-2 text-[13px]"
-                    >
-                      <span className="truncate font-medium text-ink">
-                        {win.label?.trim() || "Waktu Tersedia"}
-                      </span>
-                      <span className="shrink-0 text-[12px] font-medium text-muted tabular-nums">
-                        {formatPlanTimeRange(
-                          win.starts_at,
-                          win.ends_at,
-                          data.timezone,
-                        )}{" "}
-                        ({win.minutes} mnt)
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="rounded-control border border-border bg-background p-3 text-[13px] leading-5 text-muted">
-                  Belum ada blok Waktu Tersedia yang beririsan dengan jam aktif
-                  pada tanggal ini.
-                </div>
-              )}
-            </div>
-
-            {generateError ? (
-              <div
-                role="alert"
-                className="rounded-control border border-danger/30 bg-danger/10 px-3 py-2.5 text-[13px] leading-5 font-medium text-danger"
-              >
-                {generateError}
-              </div>
-            ) : null}
-
-            <Button
-              type="button"
-              variant="primary"
-              className="w-full"
-              onClick={() => void handleGeneratePlan()}
-              disabled={isGenerating || isLoadingDate || isAccepting}
-            >
-              {isGenerating
-                ? "Menyusun Rencana..."
-                : activeBundle
-                  ? "Generate Draft Ulang"
-                  : "Generate Plan"}
-            </Button>
-          </Card>
-
-          {/* Feasibility card */}
-          {displayFeasibility ? (
-            <Card
-              size="lg"
-              tone="surface"
-              className="flex flex-col gap-3 border-[1.5px] border-primary/50 p-5 lg:p-6"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-primary">
-                  <MaterialIcon name="info" size={20} />
-                  <h2 className="text-[16px] leading-6 font-semibold">
-                    Feasibility
-                  </h2>
-                </div>
-                <Badge
-                  variant={
-                    displayFeasibility.status === "feasible"
-                      ? "inProgress"
-                      : displayFeasibility.status === "partial"
-                        ? "outlineDanger"
-                        : "overdue"
-                  }
-                >
-                  {FEASIBILITY_STATUS_LABELS[displayFeasibility.status]}
-                </Badge>
-              </div>
-
-              {displayFeasibility.status === "feasible" &&
-              displayFeasibility.unplaced_tasks.length === 0 ? (
-                <p className="text-[14px] leading-[22px] text-ink">
-                  Semua tugas berhasil dijadwalkan dalam waktu tersedia (
-                  {displayFeasibility.placed_focus_minutes} menit fokus,{" "}
-                  {displayFeasibility.placed_break_minutes} menit jeda).
-                </p>
-              ) : (
-                <p className="text-[14px] leading-[22px] text-ink">
-                  {displayFeasibility.deficit_minutes > 0
-                    ? `Terdapat defisit kapasitas ${displayFeasibility.deficit_minutes} menit (${displayFeasibility.placed_focus_minutes} dari ${displayFeasibility.total_task_minutes} menit tugas terjadwal).`
-                    : `Sebagian tugas memerlukan perhatian batas waktu atau ketersediaan slot.`}
-                </p>
-              )}
-
-              {displayFeasibility.unplaced_tasks.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  <p className="text-[12px] leading-4 font-semibold tracking-[0.12px] text-danger uppercase">
-                    Tugas Belum Tertampung ({displayFeasibility.unplaced_tasks.length})
-                  </p>
-                  {displayFeasibility.unplaced_tasks.map((unplaced) => (
-                    <div
-                      key={unplaced.task_id}
-                      className="flex flex-col gap-1 rounded-control border border-danger/30 bg-background p-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-[14px] leading-5 font-medium text-ink">
-                          {unplaced.title}
-                        </span>
-                        <Badge variant="outlineDanger">
-                          Sisa {unplaced.unplaced_minutes} mnt
-                        </Badge>
-                      </div>
-                      <p className="text-[13px] leading-5 text-muted">
-                        {unplaced.reason}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-
-              {displayFeasibility.conflicts.length > 0 ? (
-                <div className="flex flex-col gap-2">
-                  {displayFeasibility.conflicts.map((conflict, idx) => (
-                    <div
-                      key={`${conflict.code}-${idx}`}
-                      className="rounded-control border border-border bg-background p-3 text-[13px] leading-5"
-                    >
-                      <p className="font-medium text-ink">{conflict.reason}</p>
-                      <p className="mt-1 text-muted">{conflict.suggestion}</p>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </Card>
-          ) : null}
-        </div>
-
-        {/* Right column: Timeline, Draft Decisions, Accepted Plan, Empty/Error/Loading */}
-        <div className="flex flex-col gap-4">
+      {/* Responsive Grid:
+          Mobile (<1024px): Jadwal (order-1) -> Ringkasan Input (order-2) -> Feasibility (order-3)
+          Desktop (>=1024px): Left column (Ringkasan Input row 1, Feasibility row 2) | Right column (Jadwal spanning rows) */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(300px,355px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-6">
+        {/* 1. JADWAL (Timeline / Accepted / Draft / Empty) */}
+        <div className="order-1 flex flex-col gap-4 lg:order-none lg:col-start-2 lg:row-span-3 lg:row-start-1">
           {loadError ? (
             <Card
               size="lg"
@@ -446,8 +384,9 @@ export function PlannerWorkspace({
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => void loadDate(selectedDate)}
+                onClick={() => void loadDate(data.planDate)}
                 disabled={isLoadingDate}
+                className="min-h-[44px] lg:min-h-0"
               >
                 Coba Lagi
               </Button>
@@ -471,28 +410,28 @@ export function PlannerWorkspace({
               aria-label="Memuat rencana jadwal"
               className="flex animate-pulse flex-col gap-4 p-5 lg:p-6"
             >
-              <div className="h-20 w-full rounded-control bg-sand/40" />
-              <div className="h-24 w-full rounded-card bg-background" />
-              <div className="h-16 w-full rounded-card bg-sand/40" />
-              <div className="h-24 w-full rounded-card bg-background" />
+              <div className="h-14 w-full rounded-control bg-sand/40" />
+              <div className="h-20 w-full rounded-control bg-background" />
+              <div className="h-10 w-full rounded-control bg-sand/40" />
+              <div className="h-20 w-full rounded-control bg-background" />
             </Card>
           ) : (
             <>
-              {/* Active accepted plan summary when a newer draft also exists */}
+              {/* Compact single-line Accepted summary bar when a newer draft also exists */}
               {data.acceptedPlan && data.draftPlan ? (
                 <Card
                   size="lg"
                   tone="surface"
-                  className="flex flex-col gap-3 p-5 lg:p-6"
+                  className="flex flex-col gap-3 px-4 py-3.5 lg:px-5"
                 >
-                  <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="completed">Accepted</Badge>
-                      <h2 className="text-[16px] leading-6 font-semibold text-ink">
+                      <span className="text-[14px] leading-[22px] font-semibold text-ink lg:leading-5">
                         Rencana Aktif v{data.acceptedPlan.plan.version}
-                      </h2>
+                      </span>
                       {data.acceptedPlan.plan.accepted_at ? (
-                        <span className="text-[12px] leading-4 text-muted">
+                        <span className="text-[14px] leading-[22px] text-muted lg:text-[12px] lg:leading-4">
                           Diterima{" "}
                           {formatPlanTimestampLabel(
                             data.acceptedPlan.plan.accepted_at,
@@ -508,18 +447,16 @@ export function PlannerWorkspace({
                       onClick={() =>
                         setShowAcceptedItemsWithDraft((prev) => !prev)
                       }
+                      className="min-h-[44px] lg:min-h-0"
                     >
                       {showAcceptedItemsWithDraft
-                        ? "Sembunyikan jadwal aktif"
+                        ? "Sembunyikan"
                         : "Lihat jadwal aktif"}
                     </Button>
                   </div>
-                  <p className="text-[13px] leading-5 text-muted">
-                    Rencana aktif ini tetap berlaku dan tidak tergantikan sampai
-                    kamu menerima draft baru di bawah.
-                  </p>
+
                   {showAcceptedItemsWithDraft ? (
-                    <div className="mt-2 flex flex-col gap-3 border-t border-border pt-4">
+                    <div className="divide-y divide-border border-t border-border pt-2">
                       {data.acceptedPlan.items.map((item) => (
                         <PlanRow
                           key={item.id}
@@ -547,49 +484,51 @@ export function PlannerWorkspace({
                   {data.draftPlan.isStale ? (
                     <div
                       role="status"
-                      className="flex items-start gap-3 rounded-control border border-danger/40 bg-sand/40 p-4"
+                      className="flex items-start gap-2.5 rounded-control border border-danger/40 bg-sand/40 px-4 py-3"
                     >
                       <MaterialIcon
                         name="warning"
-                        size={20}
+                        size={18}
                         className="mt-0.5 shrink-0 text-danger"
                       />
-                      <div className="flex flex-col gap-1">
-                        <p className="text-[14px] leading-5 font-semibold text-ink">
-                          Draft perlu diperbarui
-                        </p>
-                        <p className="text-[13px] leading-5 text-muted">
-                          Input perencanaan telah berubah sejak draft ini dibuat
-                          {data.draftPlan.staleReason
-                            ? ` (${data.draftPlan.staleReason})`
-                            : "."}{" "}
-                          Draft ini masih dapat dibaca, atau tekan{" "}
-                          <span className="font-medium text-ink">
-                            Generate Draft Ulang
-                          </span>{" "}
-                          secara manual untuk menghitung ulang.
-                        </p>
-                      </div>
+                      <p className="text-[14px] leading-[22px] text-ink lg:text-[13px] lg:leading-5">
+                        <span className="font-semibold">
+                          Draft perlu diperbarui.
+                        </span>{" "}
+                        Input berubah sejak draft ini dibuat
+                        {data.draftPlan.staleReason
+                          ? ` (${data.draftPlan.staleReason})`
+                          : "."}{" "}
+                        <span className="text-muted">
+                          Tekan Generate Draft Ulang secara manual untuk
+                          menghitung ulang.
+                        </span>
+                      </p>
                     </div>
                   ) : null}
 
-                  {/* Draft decision banner (matching Figma 7:769) */}
-                  <div className="flex flex-col gap-3 rounded-control border border-border bg-sand/40 p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex flex-col gap-0.5">
-                      <h2 className="text-[16px] leading-6 font-semibold text-ink">
-                        Draft v{data.draftPlan.plan.version} menunggu
-                        keputusanmu
-                      </h2>
-                      <p className="text-[14px] leading-[22px] text-muted">
-                        Draft tidak otomatis menjadi jadwal aktif sebelum kamu
-                        menerimanya.
-                      </p>
+                  {/* Lean draft decision toolbar */}
+                  <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex h-6 shrink-0 items-center rounded-badge border border-border bg-sand/40 px-2 text-[12px] leading-4 font-medium text-ink">
+                        Draft v{data.draftPlan.plan.version}
+                      </span>
+                      <div className="flex flex-col">
+                        <h2 className="text-[16px] leading-6 font-semibold text-ink lg:text-[15px] lg:leading-5">
+                          Draft v{data.draftPlan.plan.version} menunggu
+                          keputusanmu
+                        </h2>
+                        <p className="text-[14px] leading-[22px] text-muted lg:text-[12px] lg:leading-4">
+                          Tidak aktif otomatis sebelum kamu terima.
+                        </p>
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         onClick={() =>
                           setRejectTarget({
                             planId: data.draftPlan!.plan.id,
@@ -597,35 +536,41 @@ export function PlannerWorkspace({
                           })
                         }
                         disabled={isAccepting || isGenerating}
+                        className="min-h-[44px] lg:min-h-0"
                       >
                         Tolak Draft
                       </Button>
                       <Button
                         type="button"
                         variant="outline"
+                        size="sm"
                         onClick={() => openEditDialog()}
                         disabled={
                           isAccepting ||
                           isGenerating ||
                           draftFocusItems.length === 0
                         }
+                        className="min-h-[44px] lg:min-h-0"
                       >
                         Edit
                       </Button>
                       <Button
                         type="button"
                         variant="primary"
+                        size="sm"
                         onClick={() =>
                           void handleAcceptDraft(data.draftPlan!.plan.id)
                         }
                         disabled={isAccepting || isGenerating}
+                        className="min-h-[44px] lg:min-h-0"
                       >
                         {isAccepting ? "Menerima..." : "Terima Rencana"}
                       </Button>
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-4">
+                  {/* Plain divide-y timeline rows */}
+                  <div className="divide-y divide-border">
                     {data.draftPlan.items.map((item) => (
                       <PlanRow
                         key={item.id}
@@ -645,28 +590,26 @@ export function PlannerWorkspace({
                 <Card
                   size="lg"
                   tone="surface"
-                  className="flex flex-col gap-4 p-5 lg:p-6"
+                  className="flex flex-col gap-3 p-5 lg:p-6"
                 >
-                  <div className="flex flex-col gap-2 rounded-control border border-border bg-tint p-4 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="completed">Accepted</Badge>
-                        <h2 className="text-[16px] leading-6 font-semibold text-ink">
-                          Rencana Aktif v{data.acceptedPlan.plan.version}
-                        </h2>
-                      </div>
-                      <p className="text-[13px] leading-5 text-muted">
-                        {data.acceptedPlan.plan.accepted_at
-                          ? `Diterima pada ${formatPlanTimestampLabel(
-                              data.acceptedPlan.plan.accepted_at,
-                              data.timezone,
-                            )}`
-                          : "Jadwal aktif untuk tanggal ini."}
-                      </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="completed">Accepted</Badge>
+                      <h2 className="text-[16px] leading-6 font-semibold text-ink">
+                        Rencana Aktif v{data.acceptedPlan.plan.version}
+                      </h2>
                     </div>
+                    <span className="text-[14px] leading-[22px] text-muted lg:text-[12px] lg:leading-4">
+                      {data.acceptedPlan.plan.accepted_at
+                        ? `Diterima ${formatPlanTimestampLabel(
+                            data.acceptedPlan.plan.accepted_at,
+                            data.timezone,
+                          )}`
+                        : "Jadwal aktif untuk tanggal ini"}
+                    </span>
                   </div>
 
-                  <div className="flex flex-col gap-4">
+                  <div className="divide-y divide-border">
                     {data.acceptedPlan.items.map((item) => (
                       <PlanRow
                         key={item.id}
@@ -684,7 +627,7 @@ export function PlannerWorkspace({
                 <Card
                   size="lg"
                   tone="surface"
-                  className="flex flex-col items-center justify-center gap-4 p-8 text-center"
+                  className="flex flex-col items-center justify-center gap-4 p-6 text-center lg:p-8"
                 >
                   <div className="relative size-16 overflow-hidden rounded-full border border-border bg-tint">
                     <Image
@@ -708,19 +651,283 @@ export function PlannerWorkspace({
                       waktu tersediamu.
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    onClick={() => void handleGeneratePlan()}
-                    disabled={isGenerating || isLoadingDate}
-                  >
-                    {isGenerating ? "Menyusun Rencana..." : "Generate Plan"}
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {hasUsableWindows ? (
+                      <Button
+                        type="button"
+                        variant="primary"
+                        onClick={() => void handleGeneratePlan()}
+                        disabled={isGenerating || isLoadingDate}
+                        className="min-h-[44px]"
+                      >
+                        {isGenerating ? "Menyusun Rencana..." : "Generate Plan"}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={() => setIsAddBlockOpen(true)}
+                        disabled={isLoadingDate || isGenerating}
+                        className="min-h-[44px]"
+                      >
+                        <MaterialIcon name="add" size={18} />
+                        <span>Tambah Blok untuk Tanggal Ini</span>
+                      </Button>
+                    )}
+                  </div>
                 </Card>
               )}
             </>
           )}
         </div>
+
+        {/* 2. RINGKASAN INPUT (order-2 on mobile, left col row 1 on desktop) */}
+        <div className="order-2 lg:order-none lg:col-start-1 lg:row-start-1">
+          <Card
+            size="lg"
+            tone="surface"
+            data-slot="input-summary-card"
+            className="flex flex-col p-5 lg:p-6"
+          >
+            {/* Mobile compact collapsed summary (when usable windows exist & not expanded) */}
+            {!showFullInputOnMobile ? (
+              <div className="flex flex-col gap-3 lg:hidden">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[16px] leading-6 font-semibold text-ink">
+                    Ringkasan Input
+                  </h2>
+                  <button
+                    type="button"
+                    aria-expanded={false}
+                    onClick={() => setInputSummaryExpandedMobile(true)}
+                    className="inline-flex min-h-[44px] items-center text-[14px] leading-5 font-medium text-primary hover:underline cursor-pointer"
+                  >
+                    Detail
+                  </button>
+                </div>
+                <p className="text-[14px] leading-[22px] text-muted">
+                  {mobileCompactSummary}
+                </p>
+                {generateError ? (
+                  <div
+                    role="alert"
+                    className="rounded-control border border-danger/30 bg-danger/10 px-3 py-2.5 text-[14px] leading-[22px] font-medium text-danger"
+                  >
+                    {generateError}
+                  </div>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="min-h-[44px] w-full"
+                  onClick={() => void handleGeneratePlan()}
+                  disabled={generateDisabled}
+                >
+                  {generateButtonLabel}
+                </Button>
+              </div>
+            ) : null}
+
+            {/* Full Input Summary (always visible on desktop >=1024px, visible on mobile when expanded or no usable windows) */}
+            <div
+              className={cn(
+                "divide-y divide-border",
+                !showFullInputOnMobile && "hidden lg:block",
+              )}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between gap-3 pb-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="relative size-12 shrink-0 overflow-hidden rounded-full border border-border bg-tint">
+                    <Image
+                      src="/assets/mori/mori-calm.png"
+                      alt="MORI Adaptive Planner"
+                      fill
+                      sizes="48px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[16px] leading-6 font-semibold text-ink">
+                      Ringkasan Input
+                    </h2>
+                    <p className="text-[14px] leading-[22px] font-medium text-muted lg:text-[12px] lg:leading-4">
+                      {formattedPlanDate}
+                    </p>
+                  </div>
+                </div>
+
+                {hasUsableWindows ? (
+                  <button
+                    type="button"
+                    aria-expanded={true}
+                    onClick={() => setInputSummaryExpandedMobile(false)}
+                    className="inline-flex min-h-[44px] shrink-0 items-center text-[14px] leading-5 font-medium text-primary hover:underline cursor-pointer lg:hidden"
+                  >
+                    Tutup
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Row 1: Check-in & rhythm summary */}
+              <div className="py-4 text-[14px] leading-[22px] text-ink lg:text-[13px] lg:leading-5">
+                <p>{checkinSummaryText}</p>
+                <p className="mt-1 text-[14px] leading-[22px] text-muted lg:text-[12px] lg:leading-4">
+                  Preferensi {data.focusPreference} menit fokus · Jam aktif{" "}
+                  {data.activeHours.start}–{data.activeHours.end} ·{" "}
+                  {data.activeTaskCount} tugas aktif
+                </p>
+              </div>
+
+              {/* Row 2: Availability blocks or neutral empty guide */}
+              <div className="flex flex-col gap-2 py-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[14px] leading-[22px] font-medium text-ink lg:leading-5">
+                    Blok Waktu Tersedia · {formattedPlanDate}
+                  </p>
+                  <Link
+                    href="/settings"
+                    className="inline-flex min-h-[44px] shrink-0 items-center text-[14px] leading-5 font-medium text-primary hover:underline lg:min-h-0 lg:text-[12px] lg:leading-4"
+                  >
+                    Atur
+                  </Link>
+                </div>
+
+                {hasUsableWindows ? (
+                  <div className="divide-y divide-border">
+                    {data.usableWindowsForDate.map((win) => (
+                      <div
+                        key={`${win.source_block_id}-${win.starts_at}`}
+                        className="flex items-center justify-between gap-2 py-2 first:pt-1 last:pb-0 text-[14px] leading-[22px] lg:text-[13px] lg:leading-5"
+                      >
+                        <span className="truncate font-medium text-ink">
+                          {win.label?.trim() || "Waktu Tersedia"}
+                        </span>
+                        <span className="shrink-0 text-[14px] font-medium text-muted tabular-nums lg:text-[12px]">
+                          {formatPlanTimeRange(
+                            win.starts_at,
+                            win.ends_at,
+                            data.timezone,
+                          )}{" "}
+                          ({win.minutes} mnt)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    data-slot="empty-availability-guide"
+                    className="flex flex-col gap-2.5 pt-1 text-[14px] leading-[22px] text-ink lg:text-[13px] lg:leading-5"
+                  >
+                    <p className="text-muted">
+                      Belum ada blok waktu tersedia yang beririsan dengan jam
+                      aktif untuk {formattedPlanDate}.
+                    </p>
+
+                    {data.nearestAvailableDates.length > 0 ? (
+                      <div className="flex flex-col gap-1.5">
+                        <p className="text-[14px] leading-[22px] font-medium text-ink lg:text-[12px] lg:leading-4">
+                          Tanggal terdekat dengan blok tersedia:{" "}
+                          {data.nearestAvailableDates
+                            .map((item) => item.shortLabel)
+                            .join(", ")}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          {data.nearestAvailableDates.map((item) => (
+                            <Button
+                              key={item.date}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleSelectDate(item.date)}
+                              disabled={isLoadingDate || isGenerating}
+                              className="min-h-[44px] lg:min-h-0"
+                            >
+                              Pindah ke {item.shortLabel}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setIsAddBlockOpen(true)}
+                      disabled={isLoadingDate || isGenerating}
+                      className="min-h-[44px] w-full lg:min-h-0"
+                    >
+                      <MaterialIcon name="add" size={18} />
+                      <span>Tambah Blok untuk Tanggal Ini</span>
+                    </Button>
+                  </div>
+                )}
+              </div>
+
+              {/* Footer: Error + Generate CTA */}
+              <div className="flex flex-col gap-2 pt-4">
+                {generateError ? (
+                  <div
+                    role="alert"
+                    className="rounded-control border border-danger/30 bg-danger/10 px-3 py-2.5 text-[14px] leading-[22px] font-medium text-danger lg:text-[13px] lg:leading-5"
+                  >
+                    {generateError}
+                  </div>
+                ) : null}
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="min-h-[44px] w-full"
+                  onClick={() => void handleGeneratePlan()}
+                  disabled={generateDisabled}
+                >
+                  {generateButtonLabel}
+                </Button>
+                {!hasUsableWindows ? (
+                  <p className="text-[14px] leading-[22px] text-muted lg:text-[12px] lg:leading-4">
+                    Generate memerlukan minimal satu blok waktu tersedia pada
+                    tanggal terpilih.
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </Card>
+        </div>
+
+        {/* 3. FEASIBILITY (order-3 on mobile, left col row 2 on desktop) */}
+        {displayFeasibility ? (
+          <div className="order-3 lg:order-none lg:col-start-1 lg:row-start-2">
+            <FeasibilityCard
+              feasibility={displayFeasibility}
+              taskMetaMap={data.taskMetaMap}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {/* Sticky mobile bottom action bar (<1024px), docked cleanly above BottomNavigation (68px) */}
+      <div
+        data-slot="mobile-sticky-generate-bar"
+        className="fixed inset-x-0 bottom-[68px] z-20 flex items-center justify-between gap-3 border-t border-border bg-surface px-4 py-2.5 shadow-sm lg:hidden"
+      >
+        <span className="min-w-0 truncate text-[14px] leading-[22px] font-medium text-ink">
+          {stickyStatusPhrase}
+        </span>
+        <Button
+          type="button"
+          variant="primary"
+          onClick={() => void handleGeneratePlan()}
+          disabled={generateDisabled}
+          className="min-h-[44px] shrink-0"
+        >
+          {isGenerating
+            ? "Menyusun..."
+            : activeBundle
+              ? "Generate Draft Ulang"
+              : "Generate Plan"}
+        </Button>
       </div>
 
       {/* Reject confirmation dialog */}
@@ -761,12 +968,30 @@ export function PlannerWorkspace({
         />
       ) : null}
 
-      {/* Auto-dismiss toast */}
+      {/* Shared Availability Block Dialog */}
+      {isAddBlockOpen ? (
+        <AvailabilityFormDialog
+          mode="create"
+          block={null}
+          timezone={data.timezone}
+          defaultStartLocal={defaultBlockRange.defaultStartLocal}
+          defaultEndLocal={defaultBlockRange.defaultEndLocal}
+          onClose={() => setIsAddBlockOpen(false)}
+          onSuccess={(_savedBlock, message) => {
+            setIsAddBlockOpen(false);
+            setToastMessage(message);
+            void loadDate(data.planDate);
+            router.refresh();
+          }}
+        />
+      ) : null}
+
+      {/* Auto-dismiss toast (positioned above sticky bar on mobile) */}
       {toastMessage ? (
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-20 z-50 flex max-w-[380px] items-center gap-3 rounded-control border border-primary/30 bg-surface px-4 py-3 text-[13px] leading-5 font-medium text-ink shadow-md lg:bottom-6"
+          className="fixed right-4 bottom-[144px] z-50 flex max-w-[380px] items-center gap-3 rounded-control border border-primary/30 bg-surface px-4 py-3 text-[14px] leading-[22px] font-medium text-ink shadow-md lg:bottom-6 lg:text-[13px] lg:leading-5"
         >
           <MaterialIcon
             name="check_circle"

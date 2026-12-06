@@ -1,8 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -14,13 +14,16 @@ import {
   updateAvailabilityBlockAction,
 } from "@/lib/availability/actions";
 import {
+  addTwoHoursCappedAtSameDay,
+  formatAvailabilityLivePreview,
   localDateTimeInputToUtcIso,
   utcIsoToLocalDateTimeInput,
 } from "@/lib/availability/constants";
 import {
-  availabilityFormSchema,
-  type AvailabilityFormInput,
+  availabilitySplitFormSchema,
+  type AvailabilitySplitFormInput,
 } from "@/lib/availability/schemas";
+import { formatTimezoneLabel } from "@/lib/profile/constants";
 import type { AvailabilityBlockRow } from "@/types/database";
 
 type AvailabilityFormDialogProps = {
@@ -33,8 +36,16 @@ type AvailabilityFormDialogProps = {
   onSuccess: (savedBlock: AvailabilityBlockRow, message: string) => void;
 };
 
-const DATETIME_INPUT_CLASS_NAME =
-  "h-11 w-full rounded-control border border-border bg-surface px-4 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
+function splitLocalDateTime(localDateTime: string): {
+  date: string;
+  time: string;
+} {
+  const [datePart = "", timePart = ""] = localDateTime.split("T");
+  return {
+    date: datePart.slice(0, 10),
+    time: timePart.slice(0, 5),
+  };
+}
 
 export function AvailabilityFormDialog({
   mode,
@@ -47,22 +58,58 @@ export function AvailabilityFormDialog({
 }: AvailabilityFormDialogProps) {
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
+  const [endTimeTouched, setEndTimeTouched] = React.useState<boolean>(
+    mode === "edit",
+  );
 
-  const form = useForm<AvailabilityFormInput>({
-    resolver: zodResolver(availabilityFormSchema),
-    defaultValues:
-      mode === "edit" && block
-        ? {
-            label: block.label ?? "",
-            startsAtLocal: utcIsoToLocalDateTimeInput(block.starts_at, timezone),
-            endsAtLocal: utcIsoToLocalDateTimeInput(block.ends_at, timezone),
-          }
-        : {
-            label: "",
-            startsAtLocal: defaultStartLocal,
-            endsAtLocal: defaultEndLocal,
-          },
+  const initialParts = React.useMemo(() => {
+    if (mode === "edit" && block) {
+      const startParts = splitLocalDateTime(
+        utcIsoToLocalDateTimeInput(block.starts_at, timezone),
+      );
+      const endParts = splitLocalDateTime(
+        utcIsoToLocalDateTimeInput(block.ends_at, timezone),
+      );
+      return {
+        label: block.label ?? "",
+        date: startParts.date,
+        startTime: startParts.time,
+        endTime: endParts.time,
+      };
+    }
+
+    const startParts = splitLocalDateTime(defaultStartLocal);
+    const endParts = splitLocalDateTime(defaultEndLocal);
+    return {
+      label: "",
+      date: startParts.date,
+      startTime: startParts.time,
+      endTime: endParts.time,
+    };
+  }, [block, defaultEndLocal, defaultStartLocal, mode, timezone]);
+
+  const form = useForm<AvailabilitySplitFormInput>({
+    resolver: zodResolver(availabilitySplitFormSchema),
+    defaultValues: initialParts,
   });
+
+  const watchedDate = useWatch({ control: form.control, name: "date" });
+  const watchedStartTime = useWatch({
+    control: form.control,
+    name: "startTime",
+  });
+  const watchedEndTime = useWatch({ control: form.control, name: "endTime" });
+
+  const livePreviewText = React.useMemo(
+    () =>
+      formatAvailabilityLivePreview({
+        date: watchedDate ?? "",
+        startTime: watchedStartTime ?? "",
+        endTime: watchedEndTime ?? "",
+        timezone,
+      }),
+    [timezone, watchedDate, watchedEndTime, watchedStartTime],
+  );
 
   const handleRequestClose = React.useCallback(() => {
     if (discardConfirmOpen) {
@@ -87,28 +134,51 @@ export function AvailabilityFormDialog({
     }
   }, [discardConfirmOpen]);
 
-  async function onSubmit(values: AvailabilityFormInput) {
+  function handleStartTimeChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const nextStart = event.target.value;
+    if (
+      !endTimeTouched &&
+      /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(nextStart)
+    ) {
+      form.setValue("endTime", addTwoHoursCappedAtSameDay(nextStart), {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+    }
+  }
+
+  function handleEndTimeChange() {
+    setEndTimeTouched(true);
+  }
+
+  async function onSubmit(values: AvailabilitySplitFormInput) {
     setSubmitError(null);
 
     let startsAtIso: string;
     let endsAtIso: string;
 
     try {
-      startsAtIso = localDateTimeInputToUtcIso(values.startsAtLocal, timezone);
+      startsAtIso = localDateTimeInputToUtcIso(
+        `${values.date}T${values.startTime}`,
+        timezone,
+      );
     } catch {
-      form.setError("startsAtLocal", { message: "Waktu mulai tidak valid." });
+      form.setError("startTime", { message: "Waktu mulai tidak valid." });
       return;
     }
 
     try {
-      endsAtIso = localDateTimeInputToUtcIso(values.endsAtLocal, timezone);
+      endsAtIso = localDateTimeInputToUtcIso(
+        `${values.date}T${values.endTime}`,
+        timezone,
+      );
     } catch {
-      form.setError("endsAtLocal", { message: "Waktu selesai tidak valid." });
+      form.setError("endTime", { message: "Waktu selesai tidak valid." });
       return;
     }
 
     if (Date.parse(endsAtIso) <= Date.parse(startsAtIso)) {
-      form.setError("endsAtLocal", {
+      form.setError("endTime", {
         message: "Waktu selesai harus lebih besar dari waktu mulai.",
       });
       return;
@@ -135,18 +205,16 @@ export function AvailabilityFormDialog({
             form.setError("label", { message: result.fieldErrors.label });
           }
           if (result.fieldErrors.starts_at) {
-            form.setError("startsAtLocal", {
+            form.setError("startTime", {
               message: result.fieldErrors.starts_at,
             });
           }
           if (result.fieldErrors.ends_at) {
-            form.setError("endsAtLocal", {
+            form.setError("endTime", {
               message: result.fieldErrors.ends_at,
             });
           }
         }
-        // Pesan yang sama persis dengan pesan field (mis. benturan jadwal)
-        // cukup tampil satu kali di field-nya, tidak diulang di banner.
         const fieldMessages = result.fieldErrors
           ? Object.values(result.fieldErrors)
           : [];
@@ -197,7 +265,7 @@ export function AvailabilityFormDialog({
                 : "Tambah Blok Waktu Tersedia"}
             </h2>
             <p className="text-[13px] leading-5 text-muted">
-              Zona waktu profil: {timezone}
+              Zona waktu profil: {formatTimezoneLabel(timezone)}
             </p>
           </div>
           <Button
@@ -241,34 +309,66 @@ export function AvailabilityFormDialog({
           </Field>
 
           <Field
-            label="Waktu Mulai"
-            htmlFor="availability-starts-at"
-            error={form.formState.errors.startsAtLocal?.message}
+            label="Tanggal"
+            htmlFor="availability-date"
+            error={form.formState.errors.date?.message}
           >
-            <input
-              id="availability-starts-at"
-              type="datetime-local"
-              aria-invalid={Boolean(form.formState.errors.startsAtLocal)}
+            <Input
+              id="availability-date"
+              type="date"
+              aria-invalid={Boolean(form.formState.errors.date)}
               disabled={isSubmitting}
-              className={DATETIME_INPUT_CLASS_NAME}
-              {...form.register("startsAtLocal")}
+              {...form.register("date")}
             />
           </Field>
 
-          <Field
-            label="Waktu Selesai"
-            htmlFor="availability-ends-at"
-            error={form.formState.errors.endsAtLocal?.message}
-          >
-            <input
-              id="availability-ends-at"
-              type="datetime-local"
-              aria-invalid={Boolean(form.formState.errors.endsAtLocal)}
-              disabled={isSubmitting}
-              className={DATETIME_INPUT_CLASS_NAME}
-              {...form.register("endsAtLocal")}
-            />
-          </Field>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              label="Jam Mulai"
+              htmlFor="availability-start-time"
+              error={form.formState.errors.startTime?.message}
+            >
+              <Input
+                id="availability-start-time"
+                type="time"
+                aria-invalid={Boolean(form.formState.errors.startTime)}
+                disabled={isSubmitting}
+                {...form.register("startTime", {
+                  onChange: handleStartTimeChange,
+                })}
+              />
+            </Field>
+
+            <Field
+              label="Jam Selesai"
+              htmlFor="availability-end-time"
+              error={form.formState.errors.endTime?.message}
+            >
+              <Input
+                id="availability-end-time"
+                type="time"
+                aria-invalid={Boolean(form.formState.errors.endTime)}
+                disabled={isSubmitting}
+                {...form.register("endTime", {
+                  onChange: handleEndTimeChange,
+                })}
+              />
+            </Field>
+          </div>
+
+          {livePreviewText ? (
+            <div
+              data-slot="availability-live-preview"
+              className="flex items-center gap-2 rounded-control border border-border bg-tint/60 px-3 py-2.5 text-[13px] leading-5 font-medium text-ink"
+            >
+              <MaterialIcon
+                name="schedule"
+                size={18}
+                className="shrink-0 text-primary"
+              />
+              <span>{livePreviewText}</span>
+            </div>
+          ) : null}
 
           {discardConfirmOpen ? (
             <div
