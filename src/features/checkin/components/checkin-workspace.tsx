@@ -198,7 +198,7 @@ function SummaryMetricRow({
   skipped: boolean;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-border/70 py-2 last:border-b-0">
+    <div className="flex items-center justify-between gap-4 py-3">
       <span className="text-[14px] leading-5 text-muted">{label}</span>
       {skipped ? (
         <Badge variant="neutral">{CHECKIN_SKIPPED_LABEL}</Badge>
@@ -214,14 +214,12 @@ function SummaryMetricRow({
 export function CheckinWorkspace({
   initialCheckin,
   profileTimezone,
-  initialLocalDate,
   initialDateLabel,
   initialLoadError = null,
 }: CheckinWorkspaceProps) {
   const router = useRouter();
   const [savedCheckin, setSavedCheckin] =
     React.useState<DailyCheckinRow | null>(initialCheckin);
-  const [localDate, setLocalDate] = React.useState<string>(initialLocalDate);
   const [dateLabel, setDateLabel] = React.useState<string>(initialDateLabel);
   const [stage, setStage] = React.useState<CheckinStage>(
     initialCheckin ? "summary" : "form",
@@ -316,7 +314,6 @@ export function CheckinWorkspace({
         return;
       }
 
-      setLocalDate(result.data.localDate);
       setDateLabel(
         formatCheckinLocalDateLabel(
           result.data.localDate,
@@ -390,7 +387,6 @@ export function CheckinWorkspace({
       }
 
       setSavedCheckin(result.data);
-      setLocalDate(result.data.local_date);
       setDateLabel(
         formatCheckinLocalDateLabel(result.data.local_date, profileTimezone),
       );
@@ -412,6 +408,9 @@ export function CheckinWorkspace({
     (watchedValues.sleepMinutesInput ?? "").trim() !== "" &&
     parsedSleepPreview !== null;
 
+  const showEmptyGate =
+    !savedCheckin && stage === "form" && !hasStartedEmptyForm;
+
   return (
     <div className="flex w-full flex-col gap-6">
       {/* Page Header */}
@@ -431,7 +430,7 @@ export function CheckinWorkspace({
               <h1 className="text-[24px] leading-8 font-semibold text-ink lg:text-[28px] lg:leading-9">
                 Refleksi Harian
               </h1>
-              <Pill variant="surface">Sukarela · {localDate}</Pill>
+              <Pill variant="surface">Sukarela</Pill>
             </div>
             <p className="text-[14px] leading-[22px] text-muted">
               Catatan subjektif tentang kondisimu hari ini—bukan penilaian atau
@@ -441,16 +440,6 @@ export function CheckinWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => void handleRefetchCheckin()}
-            disabled={refetchPending || isSubmitting}
-          >
-            <MaterialIcon name="refresh" size={18} />
-            <span>{refetchPending ? "Memuat ulang..." : "Muat ulang"}</span>
-          </Button>
           {stage !== "summary" ? (
             <Link
               href="/dashboard"
@@ -465,6 +454,8 @@ export function CheckinWorkspace({
         </div>
       </div>
 
+      {/* Konten tahap: satu kolom terpusat */}
+      <div className="mx-auto flex w-full max-w-[760px] flex-col gap-6">
       {/* Load / Refetch Error Banner */}
       {loadError ? (
         <div
@@ -487,8 +478,8 @@ export function CheckinWorkspace({
         </div>
       ) : null}
 
-      {/* Empty State Banner (QA 250:159) */}
-      {!savedCheckin && stage === "form" && !hasStartedEmptyForm ? (
+      {/* Empty State sebagai gerbang tunggal (QA 250:159) */}
+      {showEmptyGate ? (
         <Card
           size="default"
           tone="surface"
@@ -517,9 +508,8 @@ export function CheckinWorkspace({
         </Card>
       ) : null}
 
-      {/* Main Content Grid */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(300px,0.85fr)]">
-        {/* Left Primary Column */}
+      {/* Kartu tahap (form / review / summary), tanpa panel samping */}
+      {!showEmptyGate ? (
         <div ref={formCardRef} className="min-w-0">
           {stage === "form" ? (
             <Card size="lg" tone="surface" className="p-4 lg:p-6">
@@ -633,6 +623,11 @@ export function CheckinWorkspace({
                   )}
                 </div>
 
+                <p className="text-[13px] leading-5 text-muted">
+                  Semua isian bersifat opsional. Jawaban yang dilewati tidak
+                  akan diisi otomatis oleh sistem.
+                </p>
+
                 {/* Form Actions */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                   <div className="flex flex-wrap items-center gap-2">
@@ -715,7 +710,7 @@ export function CheckinWorkspace({
                 </div>
               ) : null}
 
-              <div className="rounded-control border border-border bg-background px-4 py-2">
+              <div className="divide-y divide-border">
                 <SummaryMetricRow
                   label="Suasana Hati (Mood)"
                   valueText={formatMoodValueLabel(watchedValues.mood)}
@@ -794,13 +789,31 @@ export function CheckinWorkspace({
                     </h2>
                     <Badge variant="inProgress">Tersimpan</Badge>
                   </div>
-                  <p className="text-[14px] leading-[22px] text-muted">
-                    {dateLabel} · Terakhir diperbarui{" "}
-                    {formatCheckinUpdatedAtLabel(
-                      savedCheckin.updated_at,
-                      profileTimezone,
-                    )}
-                  </p>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <p className="text-[14px] leading-[22px] text-muted">
+                      {dateLabel} · Terakhir diperbarui{" "}
+                      {formatCheckinUpdatedAtLabel(
+                        savedCheckin.updated_at,
+                        profileTimezone,
+                      )}
+                    </p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void handleRefetchCheckin()}
+                      disabled={refetchPending || isSubmitting}
+                      aria-label="Muat ulang data check-in"
+                      title="Muat ulang data check-in"
+                      className="size-8 shrink-0 p-0 text-muted hover:text-ink"
+                    >
+                      <MaterialIcon
+                        name="refresh"
+                        size={18}
+                        className={refetchPending ? "animate-spin" : undefined}
+                      />
+                    </Button>
+                  </div>
                 </div>
                 <Button
                   type="button"
@@ -813,7 +826,7 @@ export function CheckinWorkspace({
                 </Button>
               </div>
 
-              <div className="rounded-control border border-border bg-background px-4 py-2">
+              <div className="divide-y divide-border">
                 <SummaryMetricRow
                   label="Suasana Hati (Mood)"
                   valueText={formatMoodValueLabel(savedCheckin.mood)}
@@ -841,105 +854,15 @@ export function CheckinWorkspace({
                 />
               </div>
 
-              <p className="rounded-control border border-border bg-tint/50 px-4 py-3 text-[13px] leading-5 text-ink">
-                Ringkasan ini hanya mencatat jawaban yang kamu pilih untuk hari
-                ini, tanpa skor klinis maupun kesimpulan medis. Kamu bisa
-                memperbaruinya kapan saja hari ini.
+              <p className="text-[13px] leading-5 text-muted">
+                Ringkasan ini hanya mencatat jawaban yang kamu pilih, tanpa
+                skor klinis maupun kesimpulan medis.
               </p>
             </Card>
           ) : null}
         </div>
 
-        {/* Right Side Panel */}
-        <Card size="lg" tone="surface" className="flex flex-col gap-4 p-4 lg:p-6">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-[18px] leading-[26px] font-semibold text-ink">
-              {stage === "summary"
-                ? "Tentang Check-in Harian"
-                : "Ringkasan Sementara"}
-            </h2>
-            <p className="text-[14px] leading-[22px] text-muted">
-              Satu catatan per hari sesuai zona waktu profilmu (
-              {profileTimezone}). Kamu bisa memperbaruinya kapan saja hari ini.
-            </p>
-          </div>
-
-          <div className="rounded-control border border-border bg-background px-4 py-2">
-            <SummaryMetricRow
-              label="Mood"
-              valueText={formatMoodValueLabel(
-                stage === "summary" && savedCheckin
-                  ? savedCheckin.mood
-                  : watchedValues.mood,
-              )}
-              skipped={
-                (stage === "summary" && savedCheckin
-                  ? savedCheckin.mood
-                  : watchedValues.mood) === null
-              }
-            />
-            <SummaryMetricRow
-              label="Energi"
-              valueText={formatScaleValueLabel(
-                "energy",
-                stage === "summary" && savedCheckin
-                  ? savedCheckin.energy
-                  : watchedValues.energy,
-              )}
-              skipped={
-                (stage === "summary" && savedCheckin
-                  ? savedCheckin.energy
-                  : watchedValues.energy) === null
-              }
-            />
-            <SummaryMetricRow
-              label="Stres"
-              valueText={formatScaleValueLabel(
-                "stress",
-                stage === "summary" && savedCheckin
-                  ? savedCheckin.stress
-                  : watchedValues.stress,
-              )}
-              skipped={
-                (stage === "summary" && savedCheckin
-                  ? savedCheckin.stress
-                  : watchedValues.stress) === null
-              }
-            />
-            <SummaryMetricRow
-              label="Fokus"
-              valueText={formatScaleValueLabel(
-                "focus",
-                stage === "summary" && savedCheckin
-                  ? savedCheckin.focus
-                  : watchedValues.focus,
-              )}
-              skipped={
-                (stage === "summary" && savedCheckin
-                  ? savedCheckin.focus
-                  : watchedValues.focus) === null
-              }
-            />
-            <SummaryMetricRow
-              label="Tidur"
-              valueText={formatSleepSummaryLabel(
-                stage === "summary" && savedCheckin
-                  ? savedCheckin.sleep_minutes
-                  : parsedSleepPreview,
-              )}
-              skipped={
-                (stage === "summary" && savedCheckin
-                  ? savedCheckin.sleep_minutes
-                  : parsedSleepPreview) === null
-              }
-            />
-          </div>
-
-          <div className="rounded-control border border-border bg-tint/50 p-3 text-[13px] leading-5 text-ink">
-            Semua isian bersifat opsional. Jawaban yang dilewati tidak akan diisi
-            otomatis oleh sistem.
-          </div>
-        </Card>
+      ) : null}
       </div>
 
       {/* Auto-dismissing Success Toast */}
