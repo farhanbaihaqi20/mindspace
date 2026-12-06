@@ -99,6 +99,45 @@ export async function listTasksAction(): Promise<TaskActionResult<TaskRow[]>> {
   };
 }
 
+export async function listArchivedTasksAction(): Promise<
+  TaskActionResult<TaskRow[]>
+> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "Sesi akun tidak aktif. Silakan masuk kembali.",
+    };
+  }
+
+  const { data, error } = await supabase
+    .from("tasks")
+    .select(TASK_SELECT_COLUMNS)
+    .eq("user_id", user.id)
+    .not("archived_at", "is", null)
+    .order("archived_at", { ascending: false })
+    .returns<TaskRow[]>();
+
+  if (error || !data) {
+    return {
+      ok: false,
+      code: "INTERNAL_ERROR",
+      message: "Gagal memuat daftar tugas terarsip. Silakan coba lagi.",
+    };
+  }
+
+  return {
+    ok: true,
+    data,
+  };
+}
+
 export async function createTaskAction(
   input: CreateTaskInput,
 ): Promise<TaskActionResult<TaskRow>> {
@@ -463,5 +502,77 @@ export async function archiveTaskAction(
     ok: true,
     data: archivedTask,
     message: "Tugas berhasil diarsipkan.",
+  };
+}
+
+export async function unarchiveTaskAction(
+  input: ArchiveTaskInput,
+): Promise<TaskActionResult<TaskRow>> {
+  const parsed = archiveTaskSchema.safeParse(input);
+  if (!parsed.success) {
+    const fieldErrors = mapZodIssues(parsed.error.issues);
+    if (fieldErrors.task_id) {
+      return {
+        ok: false,
+        code: "NOT_FOUND",
+        message: GENERIC_NOT_FOUND_MESSAGE,
+      };
+    }
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message: "Konfirmasi pemulihan diperlukan.",
+      fieldErrors,
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    return {
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message: "Sesi akun tidak aktif. Silakan masuk kembali.",
+    };
+  }
+
+  const { data: restoredTask, error: updateError } = await supabase
+    .from("tasks")
+    .update({
+      archived_at: null,
+    })
+    .eq("id", parsed.data.task_id)
+    .eq("user_id", user.id)
+    .not("archived_at", "is", null)
+    .select(TASK_SELECT_COLUMNS)
+    .maybeSingle<TaskRow>();
+
+  if (updateError) {
+    return {
+      ok: false,
+      code: "INTERNAL_ERROR",
+      message: "Tugas gagal dipulihkan. Silakan coba lagi.",
+    };
+  }
+
+  if (!restoredTask) {
+    return {
+      ok: false,
+      code: "NOT_FOUND",
+      message: GENERIC_NOT_FOUND_MESSAGE,
+    };
+  }
+
+  revalidatePath("/tasks");
+  revalidatePath("/dashboard");
+
+  return {
+    ok: true,
+    data: restoredTask,
+    message: "Tugas berhasil dipulihkan.",
   };
 }

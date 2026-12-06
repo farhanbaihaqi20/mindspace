@@ -20,6 +20,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 | S2b | Reset kata sandi via OTP email | selesai |
 | S3 | Onboarding dan profil dasar | selesai |
 | S4 | Task Management | selesai |
+| S4.1 | Polish UI/UX Task Management (arsip reversibel, dialog aksesibel, toast, hierarki visual) | selesai |
 | S5 | Daily Check-in | belum |
 | S6 | Availability Blocks | belum |
 | S7 | Recommendation Engine (core) | belum |
@@ -34,7 +35,7 @@ Urutan dan isi slice ada di `docs/ROADMAP.md`. Nilai status: `belum`, `sedang`, 
 
 ## Slice Berikutnya
 
-S5 — Daily Check-in. Prasyarat S3 sudah terpenuhi; membutuhkan keputusan gerbang arah skala check-in 1-5 sebelum implementasi.
+S5 — Daily Check-in. Prasyarat S3 sudah terpenuhi; membutuhkan keputusan gerbang arah skala check-in 1-5 sebelum implementasi. Catatan: S4.1 (polish S4 atas permintaan pemilik proyek) sudah selesai di branch `clara/s4-1-tasks-polish` dan menunggu review pemilik proyek; S5 tidak dimulai sebelum review itu.
 
 ## Gerbang Keputusan yang Menunggu
 
@@ -58,6 +59,12 @@ Temuan dari test manual pemilik proyek dicatat di sini oleh agent pada sesi beri
 | 2026-12-06 | Wizard onboarding tidak punya tombol Kembali untuk mengoreksi isian langkah sebelumnya (keputusan pemilik proyek menimpa frame Figma) | S3 | kecil | selesai |
 | 2026-12-06 | Isian langkah onboarding ter-reset saat menekan Kembali lalu maju lagi; tombol "Simpan & Lanjutkan Nanti" dihapus sesuai keputusan produk pemilik proyek | S3 | kecil | selesai |
 | 2026-12-06 | Tanggal header statis menampilkan teks contoh Figma (`Sabtu, 5 Des 2026` / `Sab, 5 Des`) dan fallback `Asia/Jakarta` | S0 | kecil | selesai |
+| 2026-12-06 | Audit UI/UX profesional S4: arsip satu arah, tugas terarsip hilang dari UI tanpa undo dan tanpa tempat melihat/memulihkan | S4 | kecil | selesai |
+| 2026-12-06 | Audit UI/UX profesional S4: dialog tugas tidak merespons Escape/backdrop, tanpa focus trap dan tanpa peringatan perubahan belum disimpan | S4 | kecil | selesai |
+| 2026-12-06 | Audit UI/UX profesional S4: prioritas dan tenggat tanpa bobot visual (teks meta abu-abu 12px), badge Selesai memakai variant yang sama dengan Berjalan | S4 | kecil | selesai |
+| 2026-12-06 | Audit UI/UX profesional S4: banner sukses permanen tidak hilang sendiri dan menggeser layout | S4 | kecil | selesai |
+| 2026-12-06 | Audit UI/UX profesional S4: panel detail mobile menumpuk di bawah seluruh daftar tanpa scroll ke tampilan | S4 | kecil | selesai |
+| 2026-12-06 | Audit UI/UX profesional S4: meta kartu selesai kehilangan kesulitan/prioritas, chip filter tanpa jumlah, form tanpa hint pembeda Kesulitan vs Tingkat kepentingan, indikator fokus keyboard kartu/chip lemah, fallback loading halaman tasks bidang kosong | S4 | kecil | selesai |
 
 ## Log Sesi
 
@@ -152,6 +159,15 @@ Satu entri per sesi kerja, format tetap. Tulis agent/harness apa adanya supaya r
 - Verifikasi yang dijalankan dan hasilnya: `npm run typecheck` lolos (`0` error); `npm run lint` lolos (`0` error, `0` warning); `npm run build` lolos (20 output statis/partial-prerender tanpa error prerender `cacheComponents`); verifikasi browser pada `http://localhost:3000` dengan akun uji `mindspace.headerfix.20261206@gmail.com` untuk `/dashboard` dan `/tasks` pada Desktop (`1440x1024`) dan Mobile (`390x844`): saat `profiles.timezone = 'Asia/Jakarta'` header menampilkan `"Minggu, 6 Des 2026"` + pill `"Asia/Jakarta"` (desktop) dan `"Min, 6 Des · Asia/Jakarta"` (mobile); setelah `profiles.timezone` diubah ke `'America/Los_Angeles'` di Supabase dan halaman di-reload, header langsung berubah menjadi `"Sabtu, 5 Des 2026"` + pill `"America/Los_Angeles"` (desktop) dan `"Sab, 5 Des · America/Los_Angeles"` (mobile) dengan `0` console error / hydration warning (akun uji dibersihkan kembali: `remaining_synthetic_users = 0`).
 - Keputusan/asumsi yang diambil: Bila `profiles.timezone` kosong atau tidak valid IANA, `AppShell` dan `Header` menampilkan string kosong tanpa fallback diam-diam ke `"Asia/Jakarta"`, UTC, atau timezone server.
 - Sisa pekerjaan dan catatan handoff: Bug tanggal header statis selesai diperbaiki. Slice berikutnya tetap S5 (Daily Check-in), menunggu keputusan gerbang arah skala check-in 1-5.
+
+### 2026-12-06 — Slice S4.1 (Polish UI/UX Task Management, branch `clara/s4-1-tasks-polish`)
+- Agent: Clara
+- Slice: S4.1 — Polish UI/UX Task Management (slice baru di antara S4 dan S5, dari audit UI/UX profesional 6 Des 2026, dikerjakan atas permintaan eksplisit pemilik proyek di branch baru; master tidak diubah)
+- Dikerjakan: (1) Arsip reversibel: aksi server baru `unarchiveTaskAction` dan `listArchivedTasksAction` di `src/lib/tasks/actions.ts` mengikuti pola kepemilikan dan pesan generik NOT_FOUND yang sama dengan `archiveTaskAction`/`listTasksAction`; toast undo 5 detik setelah arsip; chip filter "Diarsipkan" dengan daftar tugas terarsip (baris dimuat malas lewat aksi server saat chip pertama dipilih) dan tombol Pulihkan per kartu; halaman `/tasks` hanya menambah query hitung jumlah arsip. (2) Dialog aksesibel: hook bersama baru `use-dialog-behavior.ts` (fokus masuk, focus trap Tab, Escape, kunci scroll body, fokus kembali ke pemicu) dipakai dialog form dan dialog arsip; klik backdrop menutup; dialog form menampilkan konfirmasi "Perubahan belum disimpan" (Buang perubahan / Lanjut mengedit) hanya bila form dirty. (3) Hierarki visual: prioritas Tinggi (ikon flag, teks ink semibold) dan Mendesak (ikon priority_high, teks danger semibold), label tenggat berjenjang (Terlambat danger, Hari ini/Besok ink semibold), variant badge baru `completed` (bg primary, teks putih, ikon check) membedakan Selesai dari Berjalan. (4) Banner sukses diganti toast fixed auto-dismiss 4 detik (undo arsip 5 detik), bisa ditutup, tidak menggeser layout; error tetap inline. (5) Mobile: ketuk kartu menggulir halus ke panel detail dan tombol "Kembali ke daftar" khusus mobile menggulir kembali ke kartu; layout desktop tidak berubah. (6) Konsistensi: meta kartu selesai tetap memuat kategori/estimasi/kesulitan/prioritas dengan label selesai sebagai tambahan; jumlah di semua chip filter; hint form pembeda Kesulitan vs Tingkat kepentingan dan panduan estimasi; ring focus-visible yang jelas pada kartu tugas, chip, dan select urutan; fallback loading `/tasks` diganti skeleton.
+- File diubah/dibuat: `src/lib/tasks/actions.ts`, `src/lib/tasks/constants.ts` (nilai filter `archived` + helper `getTaskDeadlineDayKind`), `src/app/(app)/tasks/page.tsx`, `src/features/tasks/components/tasks-workspace.tsx`, `src/features/tasks/components/task-form-dialog.tsx`, `src/features/tasks/components/archive-task-dialog.tsx`, `src/features/tasks/components/use-dialog-behavior.ts` (baru), `src/components/ui/badge.tsx` (variant `completed`), `PROGRESS.md`.
+- Verifikasi yang dijalankan dan hasilnya: `npm run typecheck` lolos (0 error); `npm run lint` lolos (0 error, 0 warning, setelah satu error react-hooks/refs pada hook dialog diperbaiki); `npm run build` lolos dengan env dummy Supabase (19 route, termasuk `◐ /tasks`); baca ulang diff per file terhadap master `31743f6` memastikan tidak ada perubahan di luar daftar file di atas, header/shell hasil perbaikan tanggal tidak disentuh, tidak ada hex mentah baru di luar token, dan state machine PRD 8.3 (`ALLOWED_TASK_TRANSITIONS`) tidak berubah. Yang TIDAK dijalankan dan tidak diklaim: uji visual/E2E live (screenshot berdampingan Figma dan uji manual 1440px/390px) karena sesi ini tidak punya akses browser dan deploy Netlify men-deploy master; pemilik proyek perlu preview deploy dari branch ini untuk verifikasi visual sebelum merge.
+- Keputusan/asumsi yang diambil: (1) Posisi slice mengikuti prosedur ROADMAP "Menambah Fitur di Luar Daftar Ini": S4.1 slice polish baru antara S4 dan S5, titik tempel route /tasks + komponen tasks + operasi server turunan, dampak core dinilai nihil (tidak ada perubahan skema, enum, RLS, atau state machine; `archived_at` adalah kolom lama S1/S4 dan unarchive adalah kebalikan administratif archive, bukan transisi status task), dan persetujuan pemilik proyek bersifat eksplisit termasuk penambahan dua aksi server turunan pola lama. (2) Pengembangan desain kecil sesuai Aturan Desain: hanya memakai token dan komponen yang sudah ada (satu-satunya penambahan visual adalah variant badge `completed` dari token primary yang ada dan pola toast), tidak mengubah struktur layout atau token warna; teks dialog arsip ditambah satu kalimat bahwa tugas bisa dipulihkan dari filter Diarsipkan karena perilaku produknya memang berubah. (3) Baris tugas terarsip dimuat malas lewat Server Action, bukan dimuat server di awal, agar pola data proyek (Server Component untuk muat awal, Server Action untuk interaksi) tetap konsisten dan prompt slice terpenuhi; yang dimuat server hanya hitungan jumlah arsip untuk label chip.
+- Sisa pekerjaan dan catatan handoff: S4.1 selesai di branch `clara/s4-1-tasks-polish`, menunggu review dan uji visual pemilik proyek; jangan merge tanpa persetujuan pemilik proyek. Slice berikutnya tetap S5 (Daily Check-in), menunggu keputusan gerbang arah skala check-in 1-5.
 
 ## Usulan Fitur di Luar Roadmap
 

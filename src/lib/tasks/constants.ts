@@ -77,7 +77,7 @@ export const TASK_CATEGORY_LABELS: Record<TaskCategory, string> = {
   other: "Lainnya",
 };
 
-export type TaskFilterValue = "all" | TaskStatus;
+export type TaskFilterValue = "all" | TaskStatus | "archived";
 export type TaskSortValue = "deadline_asc" | "priority_desc" | "created_desc";
 
 export const TASK_SORT_OPTIONS: ReadonlyArray<{
@@ -204,6 +204,24 @@ function getRelativeDayPrefix(
   return formatInTimeZone(targetDate, safeTz, "d MMM yyyy", {
     locale: idLocale,
   });
+}
+
+export type TaskDeadlineDayKind = "today" | "tomorrow" | "yesterday" | "other";
+
+/**
+ * Relative day bucket for a deadline, derived from the same day comparison
+ * used by formatTaskDeadlineLabel so card styling and text never disagree.
+ */
+export function getTaskDeadlineDayKind(
+  deadlineAt: string,
+  nowIso: string,
+  timezone: string,
+): TaskDeadlineDayKind {
+  const prefix = getRelativeDayPrefix(deadlineAt, nowIso, timezone);
+  if (prefix === "Hari ini") return "today";
+  if (prefix === "Besok") return "tomorrow";
+  if (prefix === "Kemarin") return "yesterday";
+  return "other";
 }
 
 export function formatTaskDeadlineLabel(
