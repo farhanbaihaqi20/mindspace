@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { useDialogBehavior } from "@/features/tasks/components/use-dialog-behavior";
 import { createTaskAction, updateTaskAction } from "@/lib/tasks/actions";
 import {
   localDateTimeInputToUtcIso,
@@ -40,6 +41,7 @@ export function TaskFormDialog({
   onSuccess,
 }: TaskFormDialogProps) {
   const [submitError, setSubmitError] = React.useState<string | null>(null);
+  const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
 
   const form = useForm<TaskFormInput>({
     resolver: zodResolver(taskFormSchema),
@@ -67,6 +69,29 @@ export function TaskFormDialog({
             priority: "normal",
           },
   });
+
+  const handleRequestClose = React.useCallback(() => {
+    if (discardConfirmOpen) {
+      setDiscardConfirmOpen(false);
+      return;
+    }
+    if (form.formState.isDirty) {
+      setDiscardConfirmOpen(true);
+      return;
+    }
+    onClose();
+  }, [discardConfirmOpen, form.formState.isDirty, onClose]);
+
+  const { containerRef, handleBackdropMouseDown } =
+    useDialogBehavior(handleRequestClose);
+
+  const discardConfirmRef = React.useRef<HTMLDivElement | null>(null);
+
+  React.useEffect(() => {
+    if (discardConfirmOpen) {
+      discardConfirmRef.current?.querySelector("button")?.focus();
+    }
+  }, [discardConfirmOpen]);
 
   async function onSubmit(values: TaskFormInput) {
     setSubmitError(null);
@@ -160,9 +185,11 @@ export function TaskFormDialog({
 
   return (
     <div
+      ref={containerRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="task-form-dialog-title"
+      onMouseDown={handleBackdropMouseDown}
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
     >
       <Card
@@ -186,7 +213,7 @@ export function TaskFormDialog({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleRequestClose}
             aria-label="Tutup dialog tugas"
             disabled={form.formState.isSubmitting}
             className="inline-flex size-9 cursor-pointer items-center justify-center rounded-control text-muted transition-colors hover:bg-tint/50 hover:text-ink disabled:opacity-50"
@@ -255,12 +282,14 @@ export function TaskFormDialog({
             <Field
               label="Estimasi Durasi (menit)"
               htmlFor="task-estimated-minutes"
+              hint="Gunakan kelipatan 5 menit, maksimal 1440 menit."
               error={form.formState.errors.estimatedMinutes?.message}
             >
               <Input
                 id="task-estimated-minutes"
                 type="number"
                 min={1}
+                max={1440}
                 step={5}
                 aria-invalid={Boolean(form.formState.errors.estimatedMinutes)}
                 {...form.register("estimatedMinutes", {
@@ -293,6 +322,7 @@ export function TaskFormDialog({
             <Field
               label="Kesulitan"
               htmlFor="task-difficulty"
+              hint="Seberapa berat tugas ini terasa saat dikerjakan."
               error={form.formState.errors.difficulty?.message}
             >
               <select
@@ -312,6 +342,7 @@ export function TaskFormDialog({
             <Field
               label="Tingkat kepentingan"
               htmlFor="task-priority"
+              hint="Seberapa penting tugas ini didahulukan dibanding tugas lain."
               error={form.formState.errors.priority?.message}
             >
               <select
@@ -333,7 +364,7 @@ export function TaskFormDialog({
             <Button
               type="button"
               variant="secondary"
-              onClick={onClose}
+              onClick={handleRequestClose}
               disabled={form.formState.isSubmitting}
             >
               Batal
@@ -351,6 +382,51 @@ export function TaskFormDialog({
           </div>
         </form>
       </Card>
+
+      {discardConfirmOpen ? (
+        <div
+          ref={discardConfirmRef}
+          className="absolute inset-0 z-10 flex items-center justify-center bg-ink/40 p-4"
+        >
+          <Card
+            size="lg"
+            tone="surface"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="discard-confirm-title"
+            aria-describedby="discard-confirm-description"
+            className="w-full max-w-[400px] p-6 shadow-md"
+          >
+            <div className="flex flex-col gap-1.5">
+              <h3
+                id="discard-confirm-title"
+                className="text-[18px] leading-[26px] font-semibold text-ink"
+              >
+                Perubahan belum disimpan
+              </h3>
+              <p
+                id="discard-confirm-description"
+                className="text-[14px] leading-[22px] text-muted"
+              >
+                Isian tugas ini belum disimpan. Buang perubahan dan tutup
+                formulir?
+              </p>
+            </div>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setDiscardConfirmOpen(false)}
+              >
+                Lanjut mengedit
+              </Button>
+              <Button type="button" variant="destructive" onClick={onClose}>
+                Buang perubahan
+              </Button>
+            </div>
+          </Card>
+        </div>
+      ) : null}
     </div>
   );
 }

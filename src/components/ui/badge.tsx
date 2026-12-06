@@ -9,6 +9,7 @@ const badgeVariants = cva(
       variant: {
         todo: "border border-border bg-surface text-ink",
         inProgress: "bg-tint text-primary",
+        completed: "bg-primary text-white",
         overdue: "bg-danger text-white",
         outline: "border border-border bg-surface text-ink",
         outlineDanger: "border border-border bg-surface text-danger",

@@ -4,13 +4,14 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { useDialogBehavior } from "@/features/tasks/components/use-dialog-behavior";
 import { archiveTaskAction } from "@/lib/tasks/actions";
 import type { TaskRow } from "@/types/database";
 
 type ArchiveTaskDialogProps = {
   task: TaskRow;
   onClose: () => void;
-  onArchived: (archivedTaskId: string, message: string) => void;
+  onArchived: (archivedTask: TaskRow, message: string) => void;
 };
 
 export function ArchiveTaskDialog({
@@ -20,6 +21,7 @@ export function ArchiveTaskDialog({
 }: ArchiveTaskDialogProps) {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const { containerRef, handleBackdropMouseDown } = useDialogBehavior(onClose);
 
   async function handleConfirmArchive() {
     if (!task || isSubmitting) return;
@@ -36,7 +38,7 @@ export function ArchiveTaskDialog({
         return;
       }
 
-      onArchived(task.id, result.message ?? "Tugas berhasil diarsipkan.");
+      onArchived(result.data, result.message ?? "Tugas berhasil diarsipkan.");
     } catch {
       setErrorMessage("Gagal mengarsipkan tugas. Silakan coba lagi.");
     } finally {
@@ -46,9 +48,11 @@ export function ArchiveTaskDialog({
 
   return (
     <div
+      ref={containerRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="archive-task-dialog-title"
+      onMouseDown={handleBackdropMouseDown}
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
     >
       <Card
@@ -70,7 +74,8 @@ export function ArchiveTaskDialog({
             <p className="text-[14px] leading-[22px] text-muted">
               Tugas{" "}
               <span className="font-medium text-ink">&ldquo;{task.title}&rdquo;</span>{" "}
-              akan dipindahkan dari daftar tugas aktif.
+              akan dipindahkan dari daftar tugas aktif. Kamu bisa
+              memulihkannya lagi dari filter Diarsipkan.
             </p>
           </div>
         </div>
