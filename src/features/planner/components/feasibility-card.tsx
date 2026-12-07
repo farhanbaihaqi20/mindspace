@@ -42,7 +42,7 @@ export function FeasibilityCard({
   // Layer 1 verdict fragments (counts only, never enumerating task names)
   const verdictParts: string[] = [];
   if (feasibility.deficit_minutes > 0) {
-    verdictParts.push(`Defisit ${feasibility.deficit_minutes} menit`);
+    verdictParts.push(`Defisit sekitar ${feasibility.deficit_minutes} menit`);
   }
   if (unplacedCount > 0) {
     verdictParts.push(`${unplacedCount} tugas belum terjadwal`);
