@@ -33,11 +33,13 @@ export function selectDashboardScheduleWindow<
   });
 
   if (firstActiveOrUpcomingIndex === -1) {
-    // All items today have passed -> show the last `limit` items
+    // All items today have passed -> show the last `limit` items.
+    // R3 (audit S9+S10): nothing is "lagi" (still to come), so the
+    // "+ N item lagi" summary must not render at all in this state.
     const visibleItems = items.slice(Math.max(0, items.length - limit));
     return {
       visibleItems,
-      hiddenItemsCount: Math.max(0, items.length - visibleItems.length),
+      hiddenItemsCount: 0,
     };
   }
 
@@ -45,9 +47,13 @@ export function selectDashboardScheduleWindow<
     firstActiveOrUpcomingIndex,
     firstActiveOrUpcomingIndex + limit,
   );
+  // R3: count only items that have NOT passed yet AND are not visible.
+  // Items before firstActiveOrUpcomingIndex already passed and must not be
+  // counted as "lagi".
+  const upcomingCount = items.length - firstActiveOrUpcomingIndex;
   return {
     visibleItems,
-    hiddenItemsCount: Math.max(0, items.length - visibleItems.length),
+    hiddenItemsCount: Math.max(0, upcomingCount - visibleItems.length),
   };
 }
 
