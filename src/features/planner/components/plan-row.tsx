@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import {
+  formatPlanDeadlineLabel,
   formatPlanTimeOnly,
   formatPlanTimeRange,
   getDurationMinutes,
@@ -44,7 +45,7 @@ export function PlanRow({
 
   const deadlineTimeLabel =
     !isBreak && taskMeta?.deadline_at
-      ? `Tenggat ${formatPlanTimeOnly(taskMeta.deadline_at, timezone)}`
+      ? `Tenggat ${formatPlanDeadlineLabel(taskMeta.deadline_at, item.starts_at, timezone)}`
       : null;
 
   const priorityLabel =

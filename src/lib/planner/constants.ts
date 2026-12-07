@@ -87,6 +87,31 @@ export function formatPlanTimeOnly(
   return formatInTimeZone(new Date(isoString), safeTz, "HH.mm");
 }
 
+/**
+ * Audit fix A3 (2026-12-07): the deadline badge shows date + time in the
+ * profile timezone ("8 Des, 09.00"), so a deadline tomorrow morning no
+ * longer reads as a deadline this morning. The year is included when the
+ * deadline falls in a different year than the plan item's start.
+ */
+export function formatPlanDeadlineLabel(
+  deadlineIso: string,
+  itemStartIso: string,
+  timezone?: string | null,
+): string {
+  const safeTz = resolvePlannerTimezone(timezone);
+  const deadline = new Date(deadlineIso);
+  const itemStart = new Date(itemStartIso);
+  const includeYear =
+    formatInTimeZone(deadline, safeTz, "yyyy") !==
+    formatInTimeZone(itemStart, safeTz, "yyyy");
+  return formatInTimeZone(
+    deadline,
+    safeTz,
+    includeYear ? "d MMM yyyy, HH.mm" : "d MMM, HH.mm",
+    { locale: idLocale },
+  );
+}
+
 export function formatPlanTimeInputValue(
   isoString: string,
   timezone?: string | null,
