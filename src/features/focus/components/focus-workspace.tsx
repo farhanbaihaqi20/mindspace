@@ -151,6 +151,7 @@ export function FocusWorkspace({
   const [isMutating, setIsMutating] = React.useState(false);
   const [isCompletingTask, setIsCompletingTask] = React.useState(false);
   const [isRefreshingHistory, setIsRefreshingHistory] = React.useState(false);
+  const [isMobileSettingsOpen, setIsMobileSettingsOpen] = React.useState(false);
   const [actionError, setActionError] = React.useState<string | null>(null);
   const [historyError, setHistoryError] = React.useState<string | null>(
     initialLoadError,
@@ -613,6 +614,248 @@ export function FocusWorkspace({
   const focusFieldError = setupForm.formState.errors.focusMinutes?.message;
   const breakFieldError = setupForm.formState.errors.breakMinutes?.message;
 
+  const activeSettingsSummary = React.useMemo(() => {
+    if (!activeSession) return null;
+    const modeLabel = activeSession.task_title
+      ? activeSession.task_title
+      : activeSession.phase === "break"
+        ? "Pemulihan Umum"
+        : "Sesi Fokus Umum";
+    const activeDurationMin = Math.max(
+      1,
+      Math.round(activeSession.planned_seconds / 60),
+    );
+    const focusMin =
+      activeSession.phase === "focus" ? activeDurationMin : safeFocusMinutes;
+    const breakMin =
+      activeSession.phase === "break" ? activeDurationMin : safeBreakMinutes;
+    return `${modeLabel} · Fokus ${focusMin} mnt · Pemulihan ${breakMin} mnt`;
+  }, [activeSession, safeBreakMinutes, safeFocusMinutes]);
+
+  function renderActionButtons(variantLayout: "desktop" | "mobile") {
+    const isMobile = variantLayout === "mobile";
+
+    if (activeSession) {
+      if (activeSession.status === "running") {
+        return isMobile ? (
+          <div className="grid w-full grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isMutating}
+              onClick={() =>
+                setStopDialogTarget({
+                  session: activeSession,
+                  outcome: "cancelled",
+                })
+              }
+              className="h-[48px] w-full"
+            >
+              Hentikan
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={isMutating}
+              onClick={() => void handlePause()}
+              className="h-[48px] w-full"
+            >
+              {isMutating ? "Memproses..." : "Jeda"}
+            </Button>
+          </div>
+        ) : (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="mobilePrimary"
+              disabled={isMutating}
+              onClick={() =>
+                setStopDialogTarget({
+                  session: activeSession,
+                  outcome: "cancelled",
+                })
+              }
+              className="min-w-[136px]"
+            >
+              Hentikan Sesi
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="mobilePrimary"
+              disabled={isMutating}
+              onClick={() => void handlePause()}
+              className="min-w-[136px]"
+            >
+              {isMutating ? "Memproses..." : "Jeda"}
+            </Button>
+          </>
+        );
+      }
+
+      return isMobile ? (
+        <div className="grid w-full grid-cols-2 gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isMutating}
+            onClick={() =>
+              setStopDialogTarget({
+                session: activeSession,
+                outcome: "cancelled",
+              })
+            }
+            className="h-[48px] w-full"
+          >
+            Hentikan
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            disabled={isMutating}
+            onClick={() => void handleResume()}
+            className="h-[48px] w-full"
+          >
+            {isMutating ? "Memproses..." : "Lanjutkan"}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="mobilePrimary"
+            disabled={isMutating}
+            onClick={() =>
+              setStopDialogTarget({
+                session: activeSession,
+                outcome: "cancelled",
+              })
+            }
+            className="min-w-[136px]"
+          >
+            Hentikan Sesi
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            size="mobilePrimary"
+            disabled={isMutating}
+            onClick={() => void handleResume()}
+            className="min-w-[136px]"
+          >
+            {isMutating ? "Memproses..." : "Lanjutkan"}
+          </Button>
+        </>
+      );
+    }
+
+    if (completedSession) {
+      if (completedSession.phase === "focus") {
+        return (
+          <div className="flex w-full flex-col items-center gap-3">
+            <div
+              className={cn(
+                "flex flex-wrap items-center justify-center gap-2",
+                isMobile && "w-full flex-col",
+              )}
+            >
+              <Button
+                type="button"
+                variant="primary"
+                size="mobilePrimary"
+                disabled={isMutating}
+                onClick={() =>
+                  void handleStartBreakFromCompleted(completedSession)
+                }
+                className={isMobile ? "h-[48px] w-full" : undefined}
+              >
+                <MaterialIcon name="self_improvement" size={18} />
+                <span>
+                  {isMutating
+                    ? "Memulai..."
+                    : `Mulai Pemulihan (${safeBreakMinutes} mnt)`}
+                </span>
+              </Button>
+
+              {canCompleteTaskFromSummary ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="mobilePrimary"
+                  disabled={isCompletingTask || isMutating}
+                  onClick={() => void handleCompleteLinkedTask()}
+                  className={isMobile ? "h-[48px] w-full" : undefined}
+                >
+                  <MaterialIcon name="check_circle" size={18} />
+                  <span>
+                    {isCompletingTask ? "Menyimpan..." : "Tandai selesai"}
+                  </span>
+                </Button>
+              ) : completedSession.task_id &&
+                completedTaskStatus === "completed" ? (
+                <Badge variant="completed">Tugas Selesai</Badge>
+              ) : null}
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="mobilePrimary"
+                disabled={isMutating}
+                onClick={() => {
+                  setCompletedSession(null);
+                  setCompletedTaskStatus(null);
+                  setSelectedPhase("focus");
+                }}
+                className={isMobile ? "h-[48px] w-full" : undefined}
+              >
+                Sesi Baru
+              </Button>
+            </div>
+          </div>
+        );
+      }
+
+      return (
+        <Button
+          type="button"
+          variant="primary"
+          size="mobilePrimary"
+          disabled={isMutating}
+          onClick={() => {
+            setCompletedSession(null);
+            setCompletedTaskStatus(null);
+            setSelectedPhase("focus");
+          }}
+          className={isMobile ? "h-[48px] w-full" : undefined}
+        >
+          Kembali ke Fase Fokus
+        </Button>
+      );
+    }
+
+    return (
+      <Button
+        type="submit"
+        form="focus-setup-form"
+        variant="primary"
+        size="mobilePrimary"
+        disabled={isMutating}
+        className={isMobile ? "h-[48px] w-full" : "min-w-[180px]"}
+      >
+        <MaterialIcon name="play_arrow" size={20} />
+        <span>
+          {isMutating
+            ? "Memulai..."
+            : selectedPhase === "break"
+              ? `Mulai Pemulihan (${safeBreakMinutes} mnt)`
+              : `Mulai Fokus (${safeFocusMinutes} mnt)`}
+        </span>
+      </Button>
+    );
+  }
+
   return (
     <div className="flex w-full flex-col gap-6">
       {/* Header & Phase Switcher */}
@@ -687,14 +930,15 @@ export function FocusWorkspace({
       ) : null}
 
       {/* Main 2-column layout (matches Figma 7:1479 on Desktop & single column on Mobile) */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        {/* Left: Timer Card */}
-        <Card
-          size="lg"
-          tone="surface"
-          data-slot="focus-timer-card"
-          className="flex flex-col items-center gap-6 p-6 lg:p-8"
-        >
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-6">
+        {/* Left: Timer Card (+ mobile action row outside card) */}
+        <div className="flex flex-col gap-3 lg:gap-0">
+          <Card
+            size="lg"
+            tone="surface"
+            data-slot="focus-timer-card"
+            className="flex flex-col items-center gap-6 p-6 lg:p-8"
+          >
           {/* Recovery banner when active session is restored from persisted timestamp */}
           {showRecoveryBanner && activeSession ? (
             <div
@@ -816,163 +1060,25 @@ export function FocusWorkspace({
             </div>
           ) : null}
 
-          {/* Controls */}
-          <div className="flex w-full flex-wrap items-center justify-center gap-2">
-            {activeSession ? (
-              activeSession.status === "running" ? (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="mobilePrimary"
-                    disabled={isMutating}
-                    onClick={() =>
-                      setStopDialogTarget({
-                        session: activeSession,
-                        outcome: "cancelled",
-                      })
-                    }
-                    className="min-w-[136px]"
-                  >
-                    Hentikan Sesi
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="mobilePrimary"
-                    disabled={isMutating}
-                    onClick={() => void handlePause()}
-                    className="min-w-[136px]"
-                  >
-                    {isMutating ? "Memproses..." : "Jeda"}
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="mobilePrimary"
-                    disabled={isMutating}
-                    onClick={() =>
-                      setStopDialogTarget({
-                        session: activeSession,
-                        outcome: "cancelled",
-                      })
-                    }
-                    className="min-w-[136px]"
-                  >
-                    Hentikan Sesi
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="mobilePrimary"
-                    disabled={isMutating}
-                    onClick={() => void handleResume()}
-                    className="min-w-[136px]"
-                  >
-                    {isMutating ? "Memproses..." : "Lanjutkan"}
-                  </Button>
-                </>
-              )
-            ) : completedSession ? (
-              completedSession.phase === "focus" ? (
-                <div className="flex w-full flex-col items-center gap-3">
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="mobilePrimary"
-                      disabled={isMutating}
-                      onClick={() =>
-                        void handleStartBreakFromCompleted(completedSession)
-                      }
-                    >
-                      <MaterialIcon name="self_improvement" size={18} />
-                      <span>
-                        {isMutating
-                          ? "Memulai..."
-                          : `Mulai Pemulihan (${safeBreakMinutes} mnt)`}
-                      </span>
-                    </Button>
-
-                    {canCompleteTaskFromSummary ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="mobilePrimary"
-                        disabled={isCompletingTask || isMutating}
-                        onClick={() => void handleCompleteLinkedTask()}
-                      >
-                        <MaterialIcon name="check_circle" size={18} />
-                        <span>
-                          {isCompletingTask
-                            ? "Menyimpan..."
-                            : "Tandai selesai"}
-                        </span>
-                      </Button>
-                    ) : completedSession.task_id &&
-                      completedTaskStatus === "completed" ? (
-                      <Badge variant="completed">Tugas Selesai</Badge>
-                    ) : null}
-
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="mobilePrimary"
-                      disabled={isMutating}
-                      onClick={() => {
-                        setCompletedSession(null);
-                        setCompletedTaskStatus(null);
-                        setSelectedPhase("focus");
-                      }}
-                    >
-                      Sesi Baru
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="mobilePrimary"
-                  disabled={isMutating}
-                  onClick={() => {
-                    setCompletedSession(null);
-                    setCompletedTaskStatus(null);
-                    setSelectedPhase("focus");
-                  }}
-                >
-                  Kembali ke Fase Fokus
-                </Button>
-              )
-            ) : (
-              <Button
-                type="submit"
-                form="focus-setup-form"
-                variant="primary"
-                size="mobilePrimary"
-                disabled={isMutating}
-                className="min-w-[180px]"
-              >
-                <MaterialIcon name="play_arrow" size={20} />
-                <span>
-                  {isMutating
-                    ? "Memulai..."
-                    : selectedPhase === "break"
-                      ? `Mulai Pemulihan (${safeBreakMinutes} mnt)`
-                      : `Mulai Fokus (${safeFocusMinutes} mnt)`}
-                </span>
-              </Button>
-            )}
+          {/* Desktop Controls (inside Timer Card) */}
+          <div className="hidden w-full flex-wrap items-center justify-center gap-2 lg:flex">
+            {renderActionButtons("desktop")}
           </div>
 
-          <p className="max-w-[448px] text-center text-[14px] leading-[22px] text-muted">
+          <p className="hidden max-w-[448px] text-center text-[14px] leading-[22px] text-muted lg:block">
             Catatan: Saat timer berakhir, status tugasmu tidak otomatis berubah
             menjadi Selesai—kamu tetap memegang kendali penuh.
           </p>
         </Card>
+
+        {/* Mobile Controls (outside & directly below Timer Card per Figma 12:2) */}
+        <div
+          data-slot="focus-mobile-actions"
+          className="flex w-full flex-col gap-2 lg:hidden"
+        >
+          {renderActionButtons("mobile")}
+        </div>
+        </div>
 
         {/* Right Column: Settings + Today Summary */}
         <div className="flex flex-col gap-4">
@@ -982,16 +1088,47 @@ export function FocusWorkspace({
             data-slot="focus-settings-card"
             className="flex flex-col gap-4 p-5 lg:p-6"
           >
-            <h2 className="text-[16px] leading-6 font-semibold text-ink">
+            <h2 className="hidden text-[16px] leading-6 font-semibold text-ink lg:block">
               Pengaturan Sesi
             </h2>
 
-            <form
-              id="focus-setup-form"
-              noValidate
-              onSubmit={setupForm.handleSubmit(handleStartSetupSubmit)}
-              className="flex flex-col gap-4"
+            <button
+              type="button"
+              aria-expanded={isMobileSettingsOpen}
+              aria-controls="focus-settings-panel"
+              onClick={() => setIsMobileSettingsOpen((prev) => !prev)}
+              className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left cursor-pointer lg:hidden"
             >
+              <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-[16px] leading-6 font-semibold text-ink">
+                  Pengaturan Sesi
+                </span>
+                {activeSettingsSummary ? (
+                  <span className="truncate text-[12px] leading-4 text-muted">
+                    {activeSettingsSummary}
+                  </span>
+                ) : null}
+              </div>
+              <MaterialIcon
+                name={isMobileSettingsOpen ? "expand_less" : "expand_more"}
+                size={20}
+                className="shrink-0 text-muted"
+              />
+            </button>
+
+            <div
+              id="focus-settings-panel"
+              className={cn(!isMobileSettingsOpen && "hidden lg:block")}
+            >
+              <form
+                id="focus-setup-form"
+                noValidate
+                onSubmit={setupForm.handleSubmit(
+                  handleStartSetupSubmit,
+                  () => setIsMobileSettingsOpen(true),
+                )}
+                className="flex flex-col gap-4"
+              >
               <Field label="Pilih Tugas / Mode" htmlFor="focus-task-select">
                 <Controller
                   control={setupForm.control}
@@ -1145,6 +1282,7 @@ export function FocusWorkspace({
                 </div>
               </Field>
             </form>
+            </div>
           </Card>
 
           {/* Ringkasan Hari Ini */}
