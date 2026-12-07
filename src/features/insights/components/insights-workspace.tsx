@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { FocusDailyChart } from "@/features/insights/components/focus-daily-chart";
+import { PeriodPickerSheet } from "@/features/insights/components/period-picker-sheet";
 import {
   retryInsightReportAction,
   selectInsightPeriodAction,
@@ -14,12 +15,148 @@ import { formatDecimalId } from "@/lib/insights/constants";
 import type {
   InsightCheckinAverages,
   InsightDailyBucket,
+  InsightMetricsJson,
+  InsightNarrativeJson,
 } from "@/lib/insights/aggregate";
 import type { InsightPageData, LoadInsightResult } from "@/lib/insights/queries";
 
 type InsightsWorkspaceProps = {
   initialResult: LoadInsightResult;
 };
+
+type PatternFactRow = {
+  label: string;
+  value: string;
+};
+
+function getPeakFocusBucket(
+  buckets: ReadonlyArray<InsightDailyBucket>,
+): InsightDailyBucket | null {
+  return buckets.reduce<InsightDailyBucket | null>((best, current) => {
+    if (current.focus_minutes <= 0) return best;
+    if (!best || current.focus_minutes > best.focus_minutes) return current;
+    return best;
+  }, null);
+}
+
+function formatBannerPatternLine(metrics: InsightMetricsJson): string {
+  const peakDay = getPeakFocusBucket(metrics.daily_buckets);
+  const completedTasks = metrics.sources.tasks.completed_count;
+  const totalTasks = metrics.sources.tasks.total_count;
+  const avgEnergy = metrics.checkin_averages?.energy ?? null;
+
+  if (metrics.sources.focus_sessions.completed_focus_count > 0 && peakDay) {
+    const energySuffix =
+      avgEnergy !== null
+        ? ` dengan rata-rata energi ${formatDecimalId(avgEnergy)}/5.`
+        : ".";
+    return `Puncak fokus pada hari ${peakDay.full_day} (${peakDay.focus_minutes} menit) dan ${completedTasks} tugas selesai${energySuffix}`;
+  }
+
+  if (avgEnergy !== null) {
+    return `Tercatat ${completedTasks} dari ${totalTasks} tugas selesai dengan rata-rata energi ${formatDecimalId(avgEnergy)}/5.`;
+  }
+
+  return `Tercatat ${completedTasks} dari ${totalTasks} tugas selesai pada ${metrics.distinct_data_days} hari aktif.`;
+}
+
+function formatMobileBannerPatternLine(metrics: InsightMetricsJson): string {
+  const peakDay = getPeakFocusBucket(metrics.daily_buckets);
+  const completedTasks = metrics.sources.tasks.completed_count;
+  const avgEnergy = metrics.checkin_averages?.energy ?? null;
+
+  if (metrics.sources.focus_sessions.completed_focus_count > 0 && peakDay) {
+    const energySuffix =
+      avgEnergy !== null ? ` · energi ${formatDecimalId(avgEnergy)}/5` : "";
+    return `Puncak ${peakDay.full_day} ${peakDay.focus_minutes} mnt · ${completedTasks} tugas selesai${energySuffix}`;
+  }
+
+  if (avgEnergy !== null) {
+    return `${completedTasks} tugas selesai · energi rata-rata ${formatDecimalId(avgEnergy)}/5`;
+  }
+
+  return `${completedTasks} tugas selesai pada ${metrics.distinct_data_days} hari aktif`;
+}
+
+function buildPatternFactRows(
+  metrics: InsightMetricsJson,
+  narrative: InsightNarrativeJson,
+): PatternFactRow[] {
+  const rows: PatternFactRow[] = [];
+
+  rows.push({
+    label: "Cakupan",
+    value: `${metrics.distinct_data_days} dari ${metrics.period_days} hari terisi (${narrative.period_label} · ${metrics.timezone_tag})`,
+  });
+
+  const avg = metrics.checkin_averages;
+  if (avg) {
+    const dims: string[] = [];
+    if (avg.mood !== null) dims.push(`mood ${formatDecimalId(avg.mood)}/5`);
+    if (avg.energy !== null)
+      dims.push(`energi ${formatDecimalId(avg.energy)}/5`);
+    if (avg.stress !== null)
+      dims.push(`stres ${formatDecimalId(avg.stress)}/5`);
+    if (avg.focus !== null) dims.push(`fokus ${formatDecimalId(avg.focus)}/5`);
+
+    if (dims.length > 0) {
+      rows.push({
+        label: "Check-in",
+        value: `${dims.join(" · ")} (${metrics.sources.daily_checkins.valid_days} hari)`,
+      });
+    }
+  }
+
+  if (
+    metrics.sources.tasks.total_count > 0 ||
+    metrics.sources.tasks.completed_count > 0
+  ) {
+    rows.push({
+      label: "Tugas selesai",
+      value: `${metrics.sources.tasks.completed_count} dari ${metrics.sources.tasks.total_count} tugas`,
+    });
+  }
+
+  const peakDay = getPeakFocusBucket(metrics.daily_buckets);
+  if (metrics.sources.focus_sessions.completed_focus_count > 0) {
+    const focusParts = [
+      `${metrics.sources.focus_sessions.total_focus_minutes} mnt`,
+      `${metrics.sources.focus_sessions.completed_focus_count} sesi`,
+    ];
+    if (metrics.sources.focus_sessions.completed_break_count > 0) {
+      focusParts.push(
+        `${metrics.sources.focus_sessions.completed_break_count} pemulihan`,
+      );
+    }
+    if (peakDay) {
+      focusParts.push(
+        `tertinggi ${peakDay.full_day} ${peakDay.focus_minutes} mnt`,
+      );
+    }
+    rows.push({
+      label: "Fokus",
+      value: focusParts.join(" · "),
+    });
+  } else {
+    rows.push({
+      label: "Fokus",
+      value: "0 mnt · belum ada sesi fokus selesai",
+    });
+  }
+
+  const daysWithTask = metrics.daily_buckets.filter(
+    (d) => d.tasks_completed_count > 0,
+  ).length;
+  const daysWithFocus = metrics.daily_buckets.filter(
+    (d) => d.completed_focus_sessions > 0,
+  ).length;
+  rows.push({
+    label: "Distribusi",
+    value: `${metrics.sources.daily_checkins.valid_days} hari check-in · ${daysWithTask} hari tugas · ${daysWithFocus} hari fokus`,
+  });
+
+  return rows.slice(0, 5);
+}
 
 function formatCheckinAverageSubtitle(
   averages: InsightCheckinAverages | null,
@@ -70,6 +207,9 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
       : initialResult.selectedWeekOffset,
   );
   const [isLoadingArea, setIsLoadingArea] = React.useState(false);
+  const [isPatternsOpenMobile, setIsPatternsOpenMobile] = React.useState(false);
+  const [isMobilePeriodSheetOpen, setIsMobilePeriodSheetOpen] =
+    React.useState(false);
 
   const periodOptions = initialResult.ok
     ? (reportData?.periodOptions ?? initialResult.data.periodOptions)
@@ -137,13 +277,17 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
     periodOptions.find((opt) => opt.weekOffset === selectedWeekOffset) ??
     periodOptions[0];
 
+  const activePeriodDisplayLabel = reportData
+    ? `${activePeriod.rangeLabel} (${reportData.metrics.distinct_data_days}/${reportData.metrics.period_days} hari · ${activePeriod.timezoneTag})`
+    : activePeriod.desktopLabel;
+
   const mobileSelectSuffix = reportData
     ? `${reportData.metrics.distinct_data_days}/${reportData.metrics.period_days} hari · ${reportData.selectedPeriod.timezoneTag}`
     : `${activePeriod.periodStart ? "7 hari" : ""} · ${activePeriod.timezoneTag}`;
 
   return (
-    <div className="flex w-full flex-col gap-4 lg:gap-6">
-      {/* Title Row (Desktop 48:59) + Period Selector (Desktop 48:64 / Mobile 51:9) */}
+    <div className="flex w-full flex-col gap-5 lg:gap-6">
+      {/* Title Row (Desktop 48:59) + Period Selector (Desktop select / Mobile 44px button + bottom sheet) */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
         <div className="hidden lg:flex lg:flex-col">
           <h1 className="text-[28px] leading-[36px] font-semibold text-ink">
@@ -158,7 +302,29 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
         {/* Accessible heading on mobile without altering 51:2 layout */}
         <h1 className="sr-only lg:hidden">Weekly Insight</h1>
 
-        <div className="relative w-full shrink-0 lg:w-auto lg:min-w-[290px]">
+        {/* Mobile Period Trigger (44px button opening bottom sheet; replaces giant native select popup) */}
+        <div className="w-full lg:hidden">
+          <button
+            type="button"
+            data-slot="insight-period-mobile-trigger"
+            aria-label={`Pilih periode laporan (${activeTimezone})`}
+            aria-haspopup="dialog"
+            aria-expanded={isMobilePeriodSheetOpen}
+            disabled={isLoadingArea}
+            onClick={() => setIsMobilePeriodSheetOpen(true)}
+            className="flex h-[44px] min-h-[44px] w-full items-center justify-between gap-2 rounded-control border border-border bg-surface pr-3 pl-4 text-left text-[14px] leading-5 font-medium text-ink transition-colors hover:bg-tint/30 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none disabled:opacity-60"
+          >
+            <span className="truncate">{activePeriodDisplayLabel}</span>
+            <MaterialIcon
+              name="expand_more"
+              size={20}
+              className="shrink-0 text-muted"
+            />
+          </button>
+        </div>
+
+        {/* Desktop Period Select (unchanged) */}
+        <div className="relative hidden w-auto min-w-[290px] shrink-0 lg:block">
           <label htmlFor="insight-period-select" className="sr-only">
             Pilih periode laporan ({activeTimezone})
           </label>
@@ -173,7 +339,7 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
                 void handlePeriodChange(parsed);
               }
             }}
-            className="h-[44px] min-h-[44px] w-full appearance-none rounded-control border border-border bg-surface pr-10 pl-4 text-[14px] leading-5 font-medium text-ink transition-colors outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60 lg:border-[1.5px] lg:border-primary/75"
+            className="h-[44px] min-h-[44px] w-full appearance-none rounded-control border-[1.5px] border-primary/75 bg-surface pr-10 pl-4 text-[14px] leading-5 font-medium text-ink transition-colors outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60"
           >
             {periodOptions.map((option) => (
               <option key={option.weekOffset} value={option.weekOffset}>
@@ -193,6 +359,22 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
           </span>
         </div>
       </div>
+
+      {isMobilePeriodSheetOpen ? (
+        <PeriodPickerSheet
+          options={periodOptions}
+          selectedWeekOffset={selectedWeekOffset}
+          activeTimezone={activeTimezone}
+          currentCoverageLabel={reportData ? activePeriodDisplayLabel : null}
+          onSelect={(offset) => {
+            setIsMobilePeriodSheetOpen(false);
+            if (offset !== selectedWeekOffset) {
+              void handlePeriodChange(offset);
+            }
+          }}
+          onClose={() => setIsMobilePeriodSheetOpen(false)}
+        />
+      ) : null}
 
       {/* Loading area state when switching period or retrying */}
       {isLoadingArea ? (
@@ -255,7 +437,7 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
         </Card>
       ) : null}
 
-      {/* Insufficient Data state (FR-INS-04) — NO trends, patterns, or charts */}
+      {/* Insufficient Data state (FR-INS-04) — trimmed, NO trends, patterns, or charts */}
       {!isLoadingArea &&
       !errorState &&
       reportData &&
@@ -264,9 +446,9 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
           tone="tint"
           size="lg"
           data-slot="insights-insufficient-card"
-          className="flex flex-col gap-4 p-4 lg:p-6"
+          className="flex flex-col gap-3 p-4 lg:p-6"
         >
-          <div className="flex items-start gap-4 lg:gap-6">
+          <div className="flex items-start gap-3 lg:gap-6">
             <div className="relative size-12 shrink-0 overflow-hidden rounded-full border border-border bg-surface lg:size-16">
               <Image
                 src="/assets/mori/mori-confused.png"
@@ -276,48 +458,52 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
                 className="size-full object-cover"
               />
             </div>
-            <div className="flex min-w-0 flex-1 flex-col gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
               <p className="text-[12px] leading-4 font-medium tracking-[0.12px] text-primary uppercase">
-                Belum Cukup Data · {reportData.metrics.distinct_data_days} dari{" "}
-                {reportData.metrics.min_distinct_days} hari terisi
+                Belum Cukup Data · {reportData.metrics.distinct_data_days} /{" "}
+                {reportData.metrics.min_distinct_days} hari
               </p>
               <h2 className="text-[18px] leading-[26px] font-semibold text-ink">
                 Belum cukup data untuk menyusun pola mingguan
               </h2>
-              <p className="text-[14px] leading-[22px] text-ink lg:text-[16px] lg:leading-6">
-                Pada periode{" "}
-                <span className="font-medium">
-                  {reportData.narrative.period_label}
-                </span>{" "}
-                ({reportData.timezone} · {reportData.selectedPeriod.timezoneTag}
-                ), baru tercatat{" "}
-                <span className="font-medium">
-                  {reportData.metrics.distinct_data_days} hari
-                </span>{" "}
-                data yang valid dan masih kurang{" "}
-                <span className="font-medium">
-                  {reportData.metrics.missing_days} hari
-                </span>{" "}
-                lagi untuk mencapai ambang minimal{" "}
-                {reportData.metrics.min_distinct_days} hari berbeda.
+              <p className="text-[14px] leading-[22px] text-ink">
+                Baru tercatat {reportData.metrics.distinct_data_days} dari{" "}
+                {reportData.metrics.min_distinct_days} hari, kurang{" "}
+                {reportData.metrics.missing_days} hari lagi.
               </p>
 
-              <div className="flex flex-col gap-1 pt-1">
-                <p className="text-[14px] leading-[22px] font-medium text-ink">
-                  Yang dapat dicatat terlebih dahulu:
-                </p>
-                <ul className="list-disc space-y-1 pl-5 text-[14px] leading-[22px] text-ink">
-                  {reportData.narrative.guidance.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
+              <div className="mt-1 flex flex-col divide-y divide-border/70 border-t border-border/70">
+                <div className="flex items-baseline justify-between gap-3 py-2 text-[14px] leading-[22px]">
+                  <span className="font-medium text-ink">
+                    Isi check-in harian
+                  </span>
+                  <span className="text-right text-muted">
+                    Mood, energi, stres, fokus
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 py-2 text-[14px] leading-[22px]">
+                  <span className="font-medium text-ink">
+                    Tandai tugas selesai
+                  </span>
+                  <span className="text-right text-muted">Halaman Tugas</span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 py-2 text-[14px] leading-[22px]">
+                  <span className="font-medium text-ink">
+                    Selesaikan sesi fokus
+                  </span>
+                  <span className="text-right text-muted">
+                    Focus &amp; Recovery
+                  </span>
+                </div>
               </div>
 
               <p className="pt-1 text-[12px] leading-4 font-medium text-muted">
-                Cakupan sumber: Check-in ({reportData.metrics.sources.daily_checkins.valid_days}{" "}
-                hari), Tugas selesai ({reportData.metrics.sources.tasks.completed_count}),{" "}
-                Sesi fokus selesai ({reportData.metrics.sources.focus_sessions.completed_focus_count}).{" "}
-                {reportData.narrative.digital_source_note}
+                Sumber: Check-in (
+                {reportData.metrics.sources.daily_checkins.valid_days} hari) ·
+                Tugas ({reportData.metrics.sources.tasks.completed_count}) ·
+                Fokus (
+                {reportData.metrics.sources.focus_sessions.completed_focus_count}
+                ) · {reportData.narrative.digital_source_note}
               </p>
 
               {reportData.metrics.anomalies.length > 0 ? (
@@ -339,14 +525,14 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
       reportData &&
       reportData.status === "ready" ? (
         <>
-          {/* Insight Banner (Desktop 48:69 / Mobile 51:12) */}
+          {/* Insight Banner: compact on mobile (<=180px) and unchanged S11.1 on desktop */}
           <Card
             tone="tint"
             size="lg"
             data-slot="insights-banner"
-            className="flex items-start gap-4 p-4 lg:items-center lg:gap-6 lg:p-6"
+            className="flex items-center gap-3 px-4 py-3 lg:gap-6 lg:p-6"
           >
-            <div className="relative size-12 shrink-0 overflow-hidden rounded-full border border-border bg-surface lg:size-16">
+            <div className="relative size-11 shrink-0 overflow-hidden rounded-full border border-border bg-surface lg:size-16">
               <Image
                 src="/assets/mori/mori-read.png"
                 alt="MORI membaca ringkasan perkembangan mingguan"
@@ -356,30 +542,21 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
               />
             </div>
 
-            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <p className="text-[12px] leading-4 font-medium tracking-[0.12px] text-primary">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 lg:gap-1">
+              <p className="hidden text-[12px] leading-4 font-medium tracking-[0.12px] text-primary lg:block">
                 {reportData.narrative.coverage_summary}
               </p>
-              <p className="text-[14px] leading-[22px] text-ink lg:text-[16px] lg:leading-6">
-                {reportData.narrative.lead_summary}
+              <p className="truncate text-[12px] leading-4 font-medium text-primary lg:hidden">
+                {reportData.metrics.distinct_data_days}/
+                {reportData.metrics.period_days} hari ·{" "}
+                {reportData.selectedPeriod.timezoneTag} · Digital belum tersedia
               </p>
-
-              {reportData.narrative.bullets.length > 1 ? (
-                <ul className="list-disc space-y-1 pl-5 text-[14px] leading-[22px] text-ink">
-                  {reportData.narrative.bullets.slice(1).map((bullet) => (
-                    <li key={bullet}>{bullet}</li>
-                  ))}
-                </ul>
-              ) : null}
-
-              {reportData.metrics.anomalies.length > 0 ? (
-                <p
-                  data-slot="insights-anomalies-note"
-                  className="pt-1 text-[12px] leading-4 font-medium text-muted"
-                >
-                  Catatan validasi: {reportData.metrics.anomalies.join(" ")}
-                </p>
-              ) : null}
+              <p className="hidden text-[16px] leading-6 text-ink lg:block">
+                {formatBannerPatternLine(reportData.metrics)}
+              </p>
+              <p className="line-clamp-2 text-[14px] leading-5 text-ink lg:hidden">
+                {formatMobileBannerPatternLine(reportData.metrics)}
+              </p>
             </div>
           </Card>
 
@@ -510,6 +687,68 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
             <p className="text-[14px] leading-[22px] text-muted">
               {reportData.narrative.chart_text_summary}
             </p>
+          </Card>
+
+          {/* Pola Minggu Ini (collapsed disclosure on mobile, expanded on desktop) */}
+          <Card
+            tone="surface"
+            size="lg"
+            data-slot="insights-patterns-card"
+            className="flex flex-col p-4 lg:p-6"
+          >
+            <button
+              type="button"
+              aria-expanded={isPatternsOpenMobile}
+              aria-controls="insights-patterns-panel"
+              onClick={() => setIsPatternsOpenMobile((prev) => !prev)}
+              className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left lg:hidden"
+            >
+              <span className="text-[16px] leading-6 font-semibold text-ink">
+                Pola Minggu Ini
+              </span>
+              <MaterialIcon
+                name={isPatternsOpenMobile ? "expand_less" : "expand_more"}
+                size={20}
+                className="shrink-0 text-muted"
+              />
+            </button>
+
+            <h2 className="hidden pb-3 text-[18px] leading-[26px] font-semibold text-ink lg:block">
+              Pola Minggu Ini
+            </h2>
+
+            <div
+              id="insights-patterns-panel"
+              className={
+                isPatternsOpenMobile
+                  ? "mt-2 flex flex-col divide-y divide-border border-t border-border lg:mt-0"
+                  : "hidden flex-col divide-y divide-border border-t border-border lg:flex"
+              }
+            >
+              {buildPatternFactRows(
+                reportData.metrics,
+                reportData.narrative,
+              ).map((row) => (
+                <div
+                  key={row.label}
+                  className="flex flex-col gap-0.5 py-2.5 text-[14px] leading-[22px] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4"
+                >
+                  <span className="shrink-0 font-medium text-muted">
+                    {row.label}
+                  </span>
+                  <span className="text-ink sm:text-right">{row.value}</span>
+                </div>
+              ))}
+
+              {reportData.metrics.anomalies.length > 0 ? (
+                <p
+                  data-slot="insights-anomalies-note"
+                  className="pt-2.5 text-[12px] leading-4 font-medium text-muted"
+                >
+                  Catatan validasi: {reportData.metrics.anomalies.join(" ")}
+                </p>
+              ) : null}
+            </div>
           </Card>
         </>
       ) : null}
