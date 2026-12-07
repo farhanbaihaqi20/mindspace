@@ -76,6 +76,12 @@ export type PlanInputSnapshot = {
   engine_version: string;
   plan_date: string;
   reference_now: string;
+  /**
+   * Instant used as the reference point for urgency scoring: the start of
+   * `plan_date` in the profile timezone (owner decision C1, 2026-12-07).
+   * Optional because snapshots written before the fix do not carry it.
+   */
+  score_reference_at?: string;
   profile: {
     timezone: string;
     timezone_fallback_used: boolean;

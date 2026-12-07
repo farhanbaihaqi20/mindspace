@@ -48,6 +48,13 @@ export type PlannerPlanBundle = {
   isStale: boolean;
   staleReason: string | null;
   checkinFallbackLabel: string | null;
+  /**
+   * Audit fix A3 (2026-12-07): item labels (title, priority, deadline) are
+   * read from this plan's own input_snapshot, so a plan keeps showing the
+   * task data it was decided with. Only draft bundles may fall back to
+   * current task rows for tasks missing from the snapshot.
+   */
+  taskMetaMap: Record<string, PlannerTaskMeta>;
 };
 
 export type NearestAvailableDate = {
@@ -83,6 +90,17 @@ function buildPlanBundle(
       : {}
   ) as Partial<PlanInputSnapshot>;
 
+  const taskMetaMap: Record<string, PlannerTaskMeta> = {};
+  for (const snapTask of snapshot.tasks ?? []) {
+    taskMetaMap[snapTask.id] = {
+      id: snapTask.id,
+      title: snapTask.title,
+      deadline_at: snapTask.deadline_at,
+      estimated_minutes: snapTask.estimated_minutes,
+      priority: snapTask.priority,
+    };
+  }
+
   return {
     plan,
     items,
@@ -98,6 +116,7 @@ function buildPlanBundle(
       snapshot.checkin.fallback_label.trim()
         ? snapshot.checkin.fallback_label.trim()
         : null,
+    taskMetaMap,
   };
 }
 
@@ -208,16 +227,16 @@ export async function loadPlannerDayData(params: {
     }
   }
 
-  const taskMetaMap: Record<string, PlannerTaskMeta> = {};
   let activeTaskCount = 0;
+  const currentTaskMetaById = new Map<string, PlannerTaskMeta>();
   for (const task of tasksResult.data ?? []) {
-    taskMetaMap[task.id] = {
+    currentTaskMetaById.set(task.id, {
       id: task.id,
       title: task.title,
       deadline_at: task.deadline_at,
       estimated_minutes: task.estimated_minutes,
       priority: task.priority,
-    };
+    });
     if (
       task.archived_at === null &&
       (task.status === "todo" || task.status === "in_progress")
@@ -233,23 +252,29 @@ export async function loadPlannerDayData(params: {
     ? buildPlanBundle(draftRow, itemsByPlan.get(draftRow.id) ?? [])
     : null;
 
-  // Fill fallback task metadata from snapshots if a task row was later deleted/missing
-  for (const bundle of [acceptedBundle, draftBundle]) {
-    if (!bundle?.snapshot.tasks) continue;
-    for (const snapTask of bundle.snapshot.tasks) {
-      if (!taskMetaMap[snapTask.id]) {
-        taskMetaMap[snapTask.id] = {
-          id: snapTask.id,
-          title: snapTask.title,
-          deadline_at: snapTask.deadline_at,
-          estimated_minutes: snapTask.estimated_minutes,
-          priority: snapTask.priority,
-        };
+  // Audit fix A3 (2026-12-07): fallback to current task rows is allowed
+  // ONLY for the not-yet-accepted draft bundle (its labels are still
+  // provisional). The accepted bundle reads exclusively from its snapshot,
+  // because an accepted plan is the record of a past decision.
+  if (draftBundle) {
+    for (const item of draftBundle.items) {
+      if (item.task_id && !draftBundle.taskMetaMap[item.task_id]) {
+        const currentMeta = currentTaskMetaById.get(item.task_id);
+        if (currentMeta) {
+          draftBundle.taskMetaMap[item.task_id] = currentMeta;
+        }
       }
     }
   }
 
+  // Day-level map kept for shared consumers (feasibility card, edit dialog):
+  // it mirrors the active bundle (draft when present, otherwise accepted),
+  // whose meta already follows the snapshot-first rule above.
+  const taskMetaMap: Record<string, PlannerTaskMeta> =
+    draftBundle?.taskMetaMap ?? acceptedBundle?.taskMetaMap ?? {};
+
   const allAvailabilityBlocks = availabilityResult.data ?? [];
+  const todayLocalDate = getPlannerTodayDate(tzResolved.timezone);
 
   const { usableSnapshots } = intersectAvailabilityWithActiveHours({
     availabilityBlocks: allAvailabilityBlocks,
@@ -273,7 +298,9 @@ export async function loadPlannerDayData(params: {
 
     let cursor = startLocalDate;
     for (let guard = 0; guard < 14; guard += 1) {
-      if (cursor !== planDate) {
+      // Audit fix B6 (2026-12-07): suggestions only point from today forward;
+      // a "Pindah ke {tanggal}" button must never send the user to a past date.
+      if (cursor !== planDate && cursor >= todayLocalDate) {
         candidateDateSet.add(cursor);
       }
       if (cursor >= endLocalDate) break;
@@ -343,7 +370,7 @@ export async function loadPlannerDayData(params: {
     error: false,
     data: {
       planDate,
-      todayLocalDate: getPlannerTodayDate(tzResolved.timezone),
+      todayLocalDate,
       timezone: tzResolved.timezone,
       focusPreference: focusResolved.minutes,
       activeHours: activeHoursResolved.activeHours,

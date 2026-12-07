@@ -50,7 +50,6 @@ export const ENGINE_CAPACITY_CONFIG = {
     maxMinutes: 50,
     defaultMinutes: DEFAULT_FOCUS_PREFERENCE, // 45
     minPartialPlacementMinutes: 25,
-    minSplitRemainderMinutes: 15,
   },
   breakMinutes: {
     standard: 5,

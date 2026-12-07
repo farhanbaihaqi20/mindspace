@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { AcceptPlanDialog } from "@/features/planner/components/accept-plan-dialog";
 import { EditDraftDialog } from "@/features/planner/components/edit-draft-dialog";
 import { FeasibilityCard } from "@/features/planner/components/feasibility-card";
 import { PlanRow } from "@/features/planner/components/plan-row";
@@ -18,10 +19,7 @@ import { AvailabilityFormDialog } from "@/features/settings/components/availabil
 import { addTwoHoursCappedAtSameDay } from "@/lib/availability/constants";
 import { generatePlanAction } from "@/lib/engine/actions";
 import { isValidCalendarDate } from "@/lib/engine/engine";
-import {
-  acceptPlanAction,
-  getPlannerDataAction,
-} from "@/lib/planner/actions";
+import { getPlannerDataAction } from "@/lib/planner/actions";
 import {
   formatPlanDateLabel,
   formatPlanTimeRange,
@@ -74,7 +72,12 @@ export function PlannerWorkspace({
   const [decisionError, setDecisionError] = React.useState<string | null>(null);
   const [isLoadingDate, setIsLoadingDate] = React.useState(false);
   const [isGenerating, setIsGenerating] = React.useState(false);
-  const [isAccepting, setIsAccepting] = React.useState(false);
+  const [acceptTarget, setAcceptTarget] = React.useState<{
+    planId: string;
+    version: number;
+    isStale: boolean;
+    staleReason: string | null;
+  } | null>(null);
   const [showAcceptedItemsWithDraft, setShowAcceptedItemsWithDraft] =
     React.useState(false);
   const [inputSummaryExpandedMobile, setInputSummaryExpandedMobile] =
@@ -170,30 +173,6 @@ export function PlannerWorkspace({
     }
   }
 
-  async function handleAcceptDraft(planId: string) {
-    if (isAccepting || isGenerating) return;
-    setIsAccepting(true);
-    setDecisionError(null);
-
-    try {
-      const result = await acceptPlanAction({ plan_id: planId });
-      if (!result.ok) {
-        setDecisionError(result.message);
-        return;
-      }
-
-      setData(result.data);
-      setShowAcceptedItemsWithDraft(false);
-      setToastMessage(
-        result.message ?? "Rencana diterima sebagai jadwal aktif.",
-      );
-    } catch {
-      setDecisionError("Gagal menerima rencana. Silakan coba lagi.");
-    } finally {
-      setIsAccepting(false);
-    }
-  }
-
   function openEditDialog(targetItem?: ScheduleItemRow) {
     if (!data.draftPlan) return;
     const focusItems = data.draftPlan.items.filter(
@@ -259,7 +238,7 @@ export function PlannerWorkspace({
       : "Belum ada rencana";
 
   const generateDisabled =
-    isGenerating || isLoadingDate || isAccepting || !hasUsableWindows;
+    isGenerating || isLoadingDate || !hasUsableWindows;
 
   const generateButtonLabel = isGenerating
     ? "Menyusun Rencana..."
@@ -464,7 +443,7 @@ export function PlannerWorkspace({
                           timezone={data.timezone}
                           taskMeta={
                             item.task_id
-                              ? data.taskMetaMap[item.task_id]
+                              ? data.acceptedPlan!.taskMetaMap[item.task_id]
                               : null
                           }
                         />
@@ -535,7 +514,7 @@ export function PlannerWorkspace({
                             version: data.draftPlan!.plan.version,
                           })
                         }
-                        disabled={isAccepting || isGenerating}
+                        disabled={isGenerating}
                         className="min-h-[44px] lg:min-h-0"
                       >
                         Tolak Draft
@@ -546,9 +525,7 @@ export function PlannerWorkspace({
                         size="sm"
                         onClick={() => openEditDialog()}
                         disabled={
-                          isAccepting ||
-                          isGenerating ||
-                          draftFocusItems.length === 0
+                          isGenerating || draftFocusItems.length === 0
                         }
                         className="min-h-[44px] lg:min-h-0"
                       >
@@ -559,12 +536,17 @@ export function PlannerWorkspace({
                         variant="primary"
                         size="sm"
                         onClick={() =>
-                          void handleAcceptDraft(data.draftPlan!.plan.id)
+                          setAcceptTarget({
+                            planId: data.draftPlan!.plan.id,
+                            version: data.draftPlan!.plan.version,
+                            isStale: data.draftPlan!.isStale,
+                            staleReason: data.draftPlan!.staleReason,
+                          })
                         }
-                        disabled={isAccepting || isGenerating}
+                        disabled={isGenerating}
                         className="min-h-[44px] lg:min-h-0"
                       >
-                        {isAccepting ? "Menerima..." : "Terima Rencana"}
+                        Terima Rencana
                       </Button>
                     </div>
                   </div>
@@ -577,7 +559,9 @@ export function PlannerWorkspace({
                         item={item}
                         timezone={data.timezone}
                         taskMeta={
-                          item.task_id ? data.taskMetaMap[item.task_id] : null
+                          item.task_id
+                            ? data.draftPlan!.taskMetaMap[item.task_id]
+                            : null
                         }
                         canEdit
                         onEditItem={(target) => openEditDialog(target)}
@@ -616,7 +600,9 @@ export function PlannerWorkspace({
                         item={item}
                         timezone={data.timezone}
                         taskMeta={
-                          item.task_id ? data.taskMetaMap[item.task_id] : null
+                          item.task_id
+                            ? data.acceptedPlan!.taskMetaMap[item.task_id]
+                            : null
                         }
                       />
                     ))}
@@ -940,6 +926,24 @@ export function PlannerWorkspace({
           onRejected={(nextData, message) => {
             setData(nextData);
             setRejectTarget(null);
+            setToastMessage(message);
+          }}
+        />
+      ) : null}
+
+      {/* Accept confirmation dialog (audit fix B5, 2026-12-07): accepting a
+          stale draft stays allowed, but the dialog states it explicitly. */}
+      {acceptTarget ? (
+        <AcceptPlanDialog
+          planId={acceptTarget.planId}
+          planVersion={acceptTarget.version}
+          isStale={acceptTarget.isStale}
+          staleReason={acceptTarget.staleReason}
+          onClose={() => setAcceptTarget(null)}
+          onAccepted={(nextData, message) => {
+            setData(nextData);
+            setAcceptTarget(null);
+            setShowAcceptedItemsWithDraft(false);
             setToastMessage(message);
           }}
         />

@@ -172,6 +172,16 @@ export async function upsertDailyCheckinAction(
     sleep_minutes: parsed.data.sleep_minutes ?? null,
   };
 
+  // Audit fix B3 (2026-12-07): read the previously stored check-in so drafts
+  // are only marked stale when a value actually changed (or a check-in is
+  // newly created); re-saving identical values must not flag drafts.
+  const { data: existingCheckin } = await supabase
+    .from("daily_checkins")
+    .select(CHECKIN_SELECT_COLUMNS)
+    .eq("user_id", user.id)
+    .eq("local_date", localDate)
+    .maybeSingle<DailyCheckinRow>();
+
   const { data, error } = await supabase
     .from("daily_checkins")
     .upsert(payload, { onConflict: "user_id,local_date" })
@@ -202,10 +212,20 @@ export async function upsertDailyCheckinAction(
     };
   }
 
-  await markPlansStale(
-    user.id,
-    "Check-in harian diperbarui setelah draft dibuat.",
-  );
+  const checkinChanged =
+    !existingCheckin ||
+    existingCheckin.mood !== payload.mood ||
+    existingCheckin.energy !== payload.energy ||
+    existingCheckin.stress !== payload.stress ||
+    existingCheckin.focus !== payload.focus ||
+    existingCheckin.sleep_minutes !== payload.sleep_minutes;
+
+  if (checkinChanged) {
+    await markPlansStale(
+      user.id,
+      "Check-in harian diperbarui setelah draft dibuat.",
+    );
+  }
 
   revalidatePath("/checkin");
   revalidatePath("/dashboard");
