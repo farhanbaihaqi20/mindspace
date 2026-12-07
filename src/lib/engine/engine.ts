@@ -195,13 +195,13 @@ export function deriveCapacityProfile(
   planDate: string,
   referenceNowIso: string,
 ): EngineCapacityProfile {
-  const tzResolved = resolveEngineTimezone(profile?.timezone);
   const focusResolved = resolveEngineFocusPreference(profile?.focus_preference);
-  const todayLocalDate = formatInTimeZone(
-    new Date(referenceNowIso),
-    tzResolved.timezone,
-    "yyyy-MM-dd",
-  );
+  // Audit fix C2 (2026-12-07): the check-in status label is relative to the
+  // plan date, not to the generation day. The caller guarantees the check-in
+  // is the latest one with local_date <= planDate, so "current" means the
+  // check-in belongs to the plan date itself.
+  void referenceNowIso;
+  const planLocalDate = planDate;
 
   let checkinStatus: CheckinSnapshotStatus = "none";
   let checkinFallbackLabel: string = ENGINE_FALLBACK_COPY.noCheckin;
@@ -222,7 +222,7 @@ export function deriveCapacityProfile(
       checkinStatus = "partial_empty";
       checkinFallbackLabel = `${ENGINE_FALLBACK_COPY.partialEmptyCheckinPrefix} (${checkin.local_date}) ${ENGINE_FALLBACK_COPY.partialEmptyCheckinSuffix}`;
     } else {
-      if (checkin.local_date === todayLocalDate) {
+      if (checkin.local_date === planLocalDate) {
         checkinStatus = "current";
         checkinFallbackLabel = `${ENGINE_FALLBACK_COPY.currentCheckinPrefix} (${checkin.local_date}).`;
       } else {
@@ -251,9 +251,6 @@ export function deriveCapacityProfile(
       highStress =
         checkin.stress !== null && checkin.stress >= highStressMin;
     }
-  } else {
-    // Keep reference to planDate unused lint clean while preserving signature clarity
-    void planDate;
   }
 
   let targetBlockMinutes = focusResolved.minutes;
@@ -361,26 +358,13 @@ export function intersectAvailabilityWithActiveHours(params: {
     )
     .sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs || a.id.localeCompare(b.id));
 
+  // Audit fix A4 (2026-12-07): overlapping availability blocks are merged
+  // into usable windows below, so raw block overlap is not a feasibility
+  // conflict on the generate path. Previously the merged windows produced a
+  // valid draft that was still labelled "infeasible" because of these
+  // conflicts. Overlap between schedule items themselves is still detected
+  // by checkScheduleFeasibility.
   const availabilityOverlapConflicts: FeasibilityConflict[] = [];
-  for (let i = 0; i < sortedBlocks.length; i += 1) {
-    for (let j = i + 1; j < sortedBlocks.length; j += 1) {
-      const a = sortedBlocks[i];
-      const b = sortedBlocks[j];
-      if (b.startMs < a.endMs && b.endMs > a.startMs) {
-        const overlapStart = Math.max(a.startMs, b.startMs);
-        const overlapEnd = Math.min(a.endMs, b.endMs);
-        availabilityOverlapConflicts.push({
-          code: "OVERLAP",
-          severity: "error",
-          starts_at: new Date(overlapStart).toISOString(),
-          ends_at: new Date(overlapEnd).toISOString(),
-          reason: `Kandidat slot waktu tersedia bertabrakan pada ${formatTimeRangeLabel(overlapStart, overlapEnd, timezone)}.`,
-          suggestion:
-            "Rapikan atau hapus salah satu blok Waktu Tersedia yang bertumpukan di Pengaturan.",
-        });
-      }
-    }
-  }
 
   let outsideActiveHoursMinutes = 0;
   const rawIntersections: InternalWindow[] = [];
@@ -462,6 +446,38 @@ export function intersectAvailabilityWithActiveHours(params: {
   };
 }
 
+/**
+ * Planned size of the next focus chunk for a task (audit fix A1, 2026-12-07).
+ *
+ * PRD 10.6 fixes focus blocks at 25-50 minutes, so the split of the remaining
+ * minutes is planned up front: the remainder is divided into
+ * `ceil(remaining / target)` near-equal blocks; if that average would fall
+ * below the 25-minute minimum, the block count is reduced until every block
+ * is at least 25 minutes. The only chunk allowed below 25 minutes is a task
+ * whose total remaining work is itself below 25 minutes (single whole block).
+ * Examples: 30 with target 25 -> [30]; 60 with target 25 -> [30, 30];
+ * 100 with target 30 -> [25, 25, 25, 25].
+ */
+function planChunkMinutes(
+  remainingMinutes: number,
+  targetBlockMinutes: number,
+): number {
+  const minBlock = ENGINE_CAPACITY_CONFIG.focusBlock.minMinutes;
+
+  if (remainingMinutes <= targetBlockMinutes) {
+    return remainingMinutes;
+  }
+
+  let blockCount = Math.ceil(remainingMinutes / targetBlockMinutes);
+  if (remainingMinutes / blockCount < minBlock) {
+    blockCount = Math.max(1, Math.floor(remainingMinutes / minBlock));
+  }
+
+  const base = Math.floor(remainingMinutes / blockCount);
+  const extra = remainingMinutes - base * blockCount;
+  return extra > 0 ? base + 1 : base;
+}
+
 function computeChunkDuration(
   remainingMinutes: number,
   targetBlockMinutes: number,
@@ -472,7 +488,6 @@ function computeChunkDuration(
   }
 
   const minPartial = ENGINE_CAPACITY_CONFIG.focusBlock.minPartialPlacementMinutes;
-  const minRemainder = ENGINE_CAPACITY_CONFIG.focusBlock.minSplitRemainderMinutes;
 
   // Task fits completely inside a single block in this window
   if (
@@ -482,38 +497,21 @@ function computeChunkDuration(
     return remainingMinutes;
   }
 
-  const maxCandidate = Math.min(
-    targetBlockMinutes,
-    availableForFocusMinutes,
-    remainingMinutes,
-  );
+  const planned = planChunkMinutes(remainingMinutes, targetBlockMinutes);
 
-  // Do not force a tiny sliver for a task that still needs more than the remaining slot
-  if (maxCandidate < Math.min(remainingMinutes, minPartial)) {
-    return 0;
+  if (planned <= availableForFocusMinutes) {
+    return planned;
   }
 
-  const leftover = remainingMinutes - maxCandidate;
-  if (leftover > 0 && leftover < minPartial) {
-    // Prefer balanced chunks so neither part becomes an awkward sliver (<15m or <25m when avoidable)
-    const preferredMinTail =
-      remainingMinutes >= minPartial * 2 ? minPartial : minRemainder;
-    const balancedCandidate = remainingMinutes - preferredMinTail;
-    if (
-      balancedCandidate >= preferredMinTail &&
-      balancedCandidate <= maxCandidate
-    ) {
-      return balancedCandidate;
-    }
-    if (leftover < minRemainder && remainingMinutes >= minRemainder * 2) {
-      const half = Math.ceil(remainingMinutes / 2);
-      if (half <= maxCandidate && remainingMinutes - half >= minRemainder) {
-        return half;
-      }
-    }
+  // The window cannot hold the whole planned block. Placing a shortened
+  // block is only allowed when it still respects the 25-minute minimum;
+  // otherwise the window tail is left empty and placement continues in the
+  // next window, so no sub-minimum sliver is ever produced.
+  if (availableForFocusMinutes >= Math.min(remainingMinutes, minPartial)) {
+    return availableForFocusMinutes;
   }
 
-  return maxCandidate;
+  return 0;
 }
 
 function buildFocusItemReason(params: {
@@ -613,9 +611,14 @@ export function checkScheduleFeasibility(params: {
     referenceNowIso,
   } = params;
 
-  const conflicts: FeasibilityConflict[] = [...availabilityOverlapConflicts];
+  // Audit fix A4 (2026-12-07): availabilityOverlapConflicts is accepted for
+  // signature compatibility but no longer seeds the conflict list or the
+  // overlap flag: availability windows are merged before this check runs, so
+  // only overlaps between schedule items themselves count as conflicts.
+  void availabilityOverlapConflicts;
+  const conflicts: FeasibilityConflict[] = [];
   const adjustments = new Set<string>();
-  let hasOverlapConflict = availabilityOverlapConflicts.length > 0;
+  let hasOverlapConflict = false;
 
   // 1. Check item duration integrity & pairwise overlap
   const sortedItems = [...items]
@@ -940,10 +943,18 @@ export function runRecommendationEngine(
     input.referenceNowIso,
   );
 
-  // Step 4: Analyze urgency & priority, then sort deterministically
+  // Step 4: Analyze urgency & priority, then sort deterministically.
+  // Audit fix C1 (owner decision, 2026-12-07): urgency is measured from the
+  // start of plan_date in the profile timezone, not from the generation
+  // instant, so a plan generated days ahead scores deadlines relative to
+  // the day being planned.
+  const scoreReferenceIso = fromZonedTime(
+    `${input.planDate}T00:00:00`,
+    tzResolved.timezone,
+  ).toISOString();
   const scoredUnsorted = activeTasks.map((task) => {
     const suggestedBlock = getTaskTargetBlockMinutes(task, capacity);
-    return calculateTaskScore(task, input.referenceNowIso, suggestedBlock);
+    return calculateTaskScore(task, scoreReferenceIso, suggestedBlock);
   });
   const rankedTasks = sortScoredTasks(scoredUnsorted);
 
@@ -966,6 +977,7 @@ export function runRecommendationEngine(
     engine_version: ENGINE_VERSION,
     plan_date: input.planDate,
     reference_now: input.referenceNowIso,
+    score_reference_at: scoreReferenceIso,
     profile: {
       timezone: tzResolved.timezone,
       timezone_fallback_used: tzResolved.fallbackUsed,
