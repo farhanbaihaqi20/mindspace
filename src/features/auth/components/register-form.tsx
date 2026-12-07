@@ -145,6 +145,9 @@ export function RegisterForm() {
                 autoComplete="new-password"
                 placeholder="Minimal 8 karakter"
                 aria-invalid={Boolean(errors.password)}
+                aria-describedby={
+                  errors.password ? "password-error" : "password-hint"
+                }
                 className="pr-11"
                 {...register("password")}
               />
