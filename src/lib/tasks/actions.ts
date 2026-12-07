@@ -13,6 +13,7 @@ import {
   type UpdateTaskInput,
 } from "@/lib/tasks/schemas";
 import { markPlansStale } from "@/lib/engine/stale";
+import { markInsightReportsStale } from "@/lib/insights/stale";
 import { createClient } from "@/lib/supabase/server";
 import type { TaskRow } from "@/types/database";
 
@@ -194,11 +195,15 @@ export async function createTaskAction(
     };
   }
 
-  await markPlansStale(user.id, "Tugas baru ditambahkan setelah draft dibuat.");
+  await Promise.all([
+    markPlansStale(user.id, "Tugas baru ditambahkan setelah draft dibuat."),
+    markInsightReportsStale(user.id),
+  ]);
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/planner");
+  revalidatePath("/insights");
 
   return {
     ok: true,
@@ -331,12 +336,16 @@ export async function updateTaskAction(
     existingTask.priority !== parsed.data.priority;
 
   if (taskChanged) {
-    await markPlansStale(user.id, "Data tugas diperbarui setelah draft dibuat.");
+    await Promise.all([
+      markPlansStale(user.id, "Data tugas diperbarui setelah draft dibuat."),
+      markInsightReportsStale(user.id),
+    ]);
   }
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/planner");
+  revalidatePath("/insights");
 
   return {
     ok: true,
@@ -453,11 +462,15 @@ export async function transitionTaskStatusAction(
     };
   }
 
-  await markPlansStale(user.id, "Status tugas berubah setelah draft dibuat.");
+  await Promise.all([
+    markPlansStale(user.id, "Status tugas berubah setelah draft dibuat."),
+    markInsightReportsStale(user.id),
+  ]);
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/planner");
+  revalidatePath("/insights");
 
   const statusMessages: Record<TransitionTaskInput["action"], string> = {
     start: "Tugas dimulai.",
@@ -536,11 +549,15 @@ export async function archiveTaskAction(
     };
   }
 
-  await markPlansStale(user.id, "Tugas diarsipkan setelah draft dibuat.");
+  await Promise.all([
+    markPlansStale(user.id, "Tugas diarsipkan setelah draft dibuat."),
+    markInsightReportsStale(user.id),
+  ]);
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/planner");
+  revalidatePath("/insights");
 
   return {
     ok: true,
@@ -611,11 +628,15 @@ export async function unarchiveTaskAction(
     };
   }
 
-  await markPlansStale(user.id, "Tugas dipulihkan setelah draft dibuat.");
+  await Promise.all([
+    markPlansStale(user.id, "Tugas dipulihkan setelah draft dibuat."),
+    markInsightReportsStale(user.id),
+  ]);
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");
   revalidatePath("/planner");
+  revalidatePath("/insights");
 
   return {
     ok: true,

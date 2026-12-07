@@ -11,6 +11,7 @@ import {
   type UpsertCheckinInput,
 } from "@/lib/checkin/schemas";
 import { markPlansStale } from "@/lib/engine/stale";
+import { markInsightReportsStale } from "@/lib/insights/stale";
 import { createClient } from "@/lib/supabase/server";
 import type { DailyCheckinRow } from "@/types/database";
 
@@ -221,15 +222,19 @@ export async function upsertDailyCheckinAction(
     existingCheckin.sleep_minutes !== payload.sleep_minutes;
 
   if (checkinChanged) {
-    await markPlansStale(
-      user.id,
-      "Check-in harian diperbarui setelah draft dibuat.",
-    );
+    await Promise.all([
+      markPlansStale(
+        user.id,
+        "Check-in harian diperbarui setelah draft dibuat.",
+      ),
+      markInsightReportsStale(user.id),
+    ]);
   }
 
   revalidatePath("/checkin");
   revalidatePath("/dashboard");
   revalidatePath("/planner");
+  revalidatePath("/insights");
 
   return {
     ok: true,

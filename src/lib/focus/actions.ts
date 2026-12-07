@@ -20,6 +20,7 @@ import {
   type StartFocusSessionInput,
   type StopFocusSessionInput,
 } from "@/lib/focus/schemas";
+import { markInsightReportsStale } from "@/lib/insights/stale";
 import { createClient } from "@/lib/supabase/server";
 import type {
   FocusSessionRow,
@@ -869,8 +870,10 @@ export async function finishFocusSessionAction(
   }
 
   // FR-FOC-09: NEVER automatically complete or mutate task status here.
+  await markInsightReportsStale(user.id);
   revalidatePath("/focus");
   revalidatePath("/dashboard");
+  revalidatePath("/insights");
 
   return buildMutationSuccess(
     supabase,
@@ -1033,8 +1036,10 @@ async function stopSessionWithStatus(
   }
 
   // FR-FOC-09: NEVER change task status; CON-12: cancelling break never alters prior focus row.
+  await markInsightReportsStale(user.id);
   revalidatePath("/focus");
   revalidatePath("/dashboard");
+  revalidatePath("/insights");
 
   return buildMutationSuccess(
     supabase,

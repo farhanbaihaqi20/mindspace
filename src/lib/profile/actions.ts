@@ -14,6 +14,7 @@ import {
   setOnboardingSkippedCookie,
 } from "@/lib/profile/skip-cookie";
 import { markPlansStale } from "@/lib/engine/stale";
+import { markInsightReportsStale } from "@/lib/insights/stale";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileRow } from "@/types/database";
 
@@ -218,16 +219,23 @@ export async function updateProfileAction(
     existingProfile.active_hours?.end !== updatedProfile.active_hours?.end;
 
   if (rhythmChanged) {
-    await markPlansStale(
-      user.id,
-      "Preferensi ritme atau zona waktu profil berubah setelah draft dibuat.",
-    );
+    const tasksToRun: Promise<unknown>[] = [
+      markPlansStale(
+        user.id,
+        "Preferensi ritme atau zona waktu profil berubah setelah draft dibuat.",
+      ),
+    ];
+    if (existingProfile.timezone !== updatedProfile.timezone) {
+      tasksToRun.push(markInsightReportsStale(user.id));
+    }
+    await Promise.all(tasksToRun);
   }
 
   revalidatePath("/onboarding");
   revalidatePath("/settings");
   revalidatePath("/dashboard");
   revalidatePath("/planner");
+  revalidatePath("/insights");
 
   return {
     ok: true,

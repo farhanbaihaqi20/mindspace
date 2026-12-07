@@ -229,3 +229,58 @@ export function formatSessionTimeRange(
   });
   return `${dayLabel}, ${startTime} – ${endFull} ${tag}`;
 }
+
+export type FocusSessionAggregateInput = Pick<
+  FocusSessionRow,
+  "phase" | "status" | "actual_seconds"
+>;
+
+export type FocusR4AggregateSummary = {
+  completedFocusCount: number;
+  totalFocusSeconds: number;
+  completedBreakCount: number;
+  totalBreakSeconds: number;
+};
+
+/**
+ * Shared R4 focus aggregation helper (keputusan pemilik produk 2026-12-07):
+ * total focus seconds/minutes ONLY sums sessions with phase === "focus"
+ * AND status === "completed". Cancelled/interrupted focus sessions and all
+ * break sessions are never added to totalFocusSeconds.
+ */
+export function summarizeFocusSessionsR4(
+  rows: ReadonlyArray<FocusSessionAggregateInput>,
+): FocusR4AggregateSummary {
+  let completedFocusCount = 0;
+  let totalFocusSeconds = 0;
+  let completedBreakCount = 0;
+  let totalBreakSeconds = 0;
+
+  for (const row of rows) {
+    const safeSeconds =
+      typeof row.actual_seconds === "number" &&
+      Number.isFinite(row.actual_seconds) &&
+      row.actual_seconds > 0
+        ? Math.floor(row.actual_seconds)
+        : 0;
+
+    if (row.phase === "focus") {
+      if (row.status === "completed") {
+        completedFocusCount += 1;
+        totalFocusSeconds += safeSeconds;
+      }
+    } else if (row.phase === "break") {
+      if (row.status === "completed") {
+        completedBreakCount += 1;
+      }
+      totalBreakSeconds += safeSeconds;
+    }
+  }
+
+  return {
+    completedFocusCount,
+    totalFocusSeconds,
+    completedBreakCount,
+    totalBreakSeconds,
+  };
+}
