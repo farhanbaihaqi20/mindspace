@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { ArchiveTaskDialog } from "@/features/tasks/components/archive-task-dialog";
@@ -1094,6 +1095,16 @@ function TaskDetailPanel({
           Edit Tugas
         </Button>
       </div>
+
+      {!isTerminal ? (
+        <Link
+          href={`/focus?taskId=${task.id}`}
+          className={cn(buttonVariants({ variant: "outline" }), "w-full")}
+        >
+          <MaterialIcon name="timer" size={18} />
+          <span>Buka di Focus Timer</span>
+        </Link>
+      ) : null}
     </Card>
   );
 }
