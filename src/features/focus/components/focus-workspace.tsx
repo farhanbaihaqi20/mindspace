@@ -139,7 +139,7 @@ export function FocusWorkspace({
   >(initialData.activeSession?.id ?? null);
   const [stopDialogTarget, setStopDialogTarget] = React.useState<{
     session: FocusSessionWithTask;
-    outcome: "cancelled" | "interrupted";
+    source: "controls" | "recovery";
   } | null>(null);
 
   // Completed session summary state (post-finish break offer & task completion action)
@@ -646,7 +646,7 @@ export function FocusWorkspace({
               onClick={() =>
                 setStopDialogTarget({
                   session: activeSession,
-                  outcome: "cancelled",
+                  source: "controls",
                 })
               }
               className="h-[48px] w-full"
@@ -673,7 +673,7 @@ export function FocusWorkspace({
               onClick={() =>
                 setStopDialogTarget({
                   session: activeSession,
-                  outcome: "cancelled",
+                  source: "controls",
                 })
               }
               className="min-w-[136px]"
@@ -703,7 +703,7 @@ export function FocusWorkspace({
             onClick={() =>
               setStopDialogTarget({
                 session: activeSession,
-                outcome: "cancelled",
+                source: "controls",
               })
             }
             className="h-[48px] w-full"
@@ -730,7 +730,7 @@ export function FocusWorkspace({
             onClick={() =>
               setStopDialogTarget({
                 session: activeSession,
-                outcome: "cancelled",
+                source: "controls",
               })
             }
             className="min-w-[136px]"
@@ -885,7 +885,7 @@ export function FocusWorkspace({
               setSelectedPhase("focus");
             }}
             className={cn(
-              "inline-flex min-h-[40px] items-center justify-center rounded-badge px-3 text-[12px] leading-4 font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[36px] lg:px-4",
+              "inline-flex h-[44px] items-center justify-center rounded-badge px-3 text-[12px] leading-4 font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 lg:px-4",
               displayPhase === "focus"
                 ? "bg-primary text-white"
                 : "bg-surface text-ink hover:bg-tint/40",
@@ -905,7 +905,7 @@ export function FocusWorkspace({
               setSelectedPhase("break");
             }}
             className={cn(
-              "inline-flex min-h-[40px] items-center justify-center rounded-badge px-3 text-[12px] leading-4 font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[36px] lg:px-4",
+              "inline-flex h-[44px] items-center justify-center rounded-badge px-3 text-[12px] leading-4 font-medium transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60 lg:px-4",
               displayPhase === "break"
                 ? "bg-primary text-white"
                 : "bg-surface text-ink hover:bg-tint/40",
@@ -986,7 +986,7 @@ export function FocusWorkspace({
                       setRecoveryPromptSessionId(null);
                     }
                   }}
-                  className="min-h-[44px] lg:min-h-[36px]"
+                  className="min-h-[44px]"
                 >
                   Lanjutkan Sesi
                 </Button>
@@ -998,10 +998,10 @@ export function FocusWorkspace({
                   onClick={() =>
                     setStopDialogTarget({
                       session: activeSession,
-                      outcome: "interrupted",
+                      source: "recovery",
                     })
                   }
-                  className="min-h-[44px] lg:min-h-[36px]"
+                  className="min-h-[44px]"
                 >
                   Hentikan Sesi
                 </Button>
@@ -1229,6 +1229,9 @@ export function FocusWorkspace({
                     inputMode="numeric"
                     disabled={isSessionActive || isMutating}
                     aria-invalid={Boolean(focusFieldError)}
+                    aria-describedby={
+                      focusFieldError ? "focus-duration-input-error" : undefined
+                    }
                     {...setupForm.register("focusMinutes", {
                       valueAsNumber: true,
                     })}
@@ -1275,6 +1278,9 @@ export function FocusWorkspace({
                     inputMode="numeric"
                     disabled={isSessionActive || isMutating}
                     aria-invalid={Boolean(breakFieldError)}
+                    aria-describedby={
+                      breakFieldError ? "break-duration-input-error" : undefined
+                    }
                     {...setupForm.register("breakMinutes", {
                       valueAsNumber: true,
                     })}
@@ -1338,7 +1344,7 @@ export function FocusWorkspace({
             stopDialogTarget.session,
             effectiveNowMs,
           )}
-          outcome={stopDialogTarget.outcome}
+          source={stopDialogTarget.source}
           onClose={() => setStopDialogTarget(null)}
           onStopped={(payload, message) => {
             setStopDialogTarget(null);
@@ -1367,7 +1373,7 @@ export function FocusWorkspace({
             type="button"
             aria-label="Tutup notifikasi"
             onClick={() => setToastMessage(null)}
-            className="text-muted hover:text-ink cursor-pointer"
+            className="flex h-[44px] w-[44px] shrink-0 cursor-pointer items-center justify-center text-muted hover:text-ink"
           >
             <MaterialIcon name="close" size={18} />
           </button>

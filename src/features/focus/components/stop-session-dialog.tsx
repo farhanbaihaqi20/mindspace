@@ -5,7 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { useDialogBehavior } from "@/features/tasks/components/use-dialog-behavior";
-import { stopFocusSessionAction } from "@/lib/focus/actions";
+import {
+  interruptFocusSessionAction,
+  stopFocusSessionAction,
+} from "@/lib/focus/actions";
 import {
   FOCUS_PHASE_LABELS,
   formatDurationSecondsCompact,
@@ -16,7 +19,7 @@ import type { FocusSessionWithTask } from "@/lib/focus/queries";
 type StopSessionDialogProps = {
   session: FocusSessionWithTask;
   elapsedSeconds: number;
-  outcome?: "cancelled" | "interrupted";
+  source?: "controls" | "recovery";
   onClose: () => void;
   onStopped: (payload: FocusMutationPayload, message: string) => void;
 };
@@ -24,7 +27,7 @@ type StopSessionDialogProps = {
 export function StopSessionDialog({
   session,
   elapsedSeconds,
-  outcome = "cancelled",
+  source = "controls",
   onClose,
   onStopped,
 }: StopSessionDialogProps) {
@@ -32,7 +35,7 @@ export function StopSessionDialog({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const { containerRef, handleBackdropMouseDown } = useDialogBehavior(onClose);
 
-  const isRecoveryStop = outcome === "interrupted";
+  const isRecoveryStop = source === "recovery";
   const phaseLabel = FOCUS_PHASE_LABELS[session.phase];
   const durationLabel = formatDurationSecondsCompact(elapsedSeconds);
 
@@ -42,11 +45,18 @@ export function StopSessionDialog({
     setIsSubmitting(true);
 
     try {
-      const result = await stopFocusSessionAction({
-        session_id: session.id,
-        confirm: true,
-        outcome,
-      });
+      // R1: the client only names the path it came from; the server action
+      // chosen here fixes the recorded status (controls -> cancelled,
+      // recovery banner -> interrupted). No outcome is sent by the client.
+      const result = await (isRecoveryStop
+        ? interruptFocusSessionAction({
+            session_id: session.id,
+            confirm: true,
+          })
+        : stopFocusSessionAction({
+            session_id: session.id,
+            confirm: true,
+          }));
 
       if (!result.ok) {
         setErrorMessage(result.message);

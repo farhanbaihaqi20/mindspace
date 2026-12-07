@@ -457,12 +457,12 @@ export function DashboardWorkspace({
 
   const desktopGreetingSubtitle = React.useMemo(() => {
     if (pendingDraftCount > 0) {
-      return `Kamu punya ${activeTaskCount} tugas aktif hari ini dan ${pendingDraftCount} draft jadwal yang menunggu ditinjau.`;
+      return `Kamu punya ${activeTaskCount} tugas aktif dan ${pendingDraftCount} draft jadwal yang menunggu ditinjau.`;
     }
     if (activeTaskCount > 0) {
-      return `Kamu punya ${activeTaskCount} tugas aktif hari ini dan belum ada draft jadwal yang menunggu.`;
+      return `Kamu punya ${activeTaskCount} tugas aktif dan belum ada draft jadwal yang menunggu.`;
     }
-    return "Belum ada tugas aktif hari ini — tambahkan tugas atau mulai sesi fokusmu.";
+    return "Belum ada tugas aktif — tambahkan tugas atau mulai sesi fokusmu.";
   }, [activeTaskCount, pendingDraftCount]);
 
   const mobileGreetingSummary = `${activeTaskCount} tugas aktif · ${focusMinutesToday} mnt fokus hari ini`;
@@ -550,7 +550,7 @@ export function DashboardWorkspace({
                 size={20}
                 className="text-primary"
               />
-              <span className="text-[10px] leading-4 font-semibold">
+              <span className="text-[12px] leading-4 font-semibold">
                 Planner
               </span>
             </Link>
@@ -559,7 +559,7 @@ export function DashboardWorkspace({
               className="flex size-[65px] flex-col items-center justify-center gap-1 rounded-control border border-border bg-surface text-ink transition-colors hover:bg-tint/40"
             >
               <MaterialIcon name="timer" size={20} className="text-primary" />
-              <span className="text-[10px] leading-4 font-medium">Fokus</span>
+              <span className="text-[12px] leading-4 font-medium">Fokus</span>
             </Link>
             <Link
               href="/insights"
@@ -570,7 +570,7 @@ export function DashboardWorkspace({
                 size={20}
                 className="text-primary"
               />
-              <span className="text-[10px] leading-4 font-medium">
+              <span className="text-[12px] leading-4 font-medium">
                 Insight
               </span>
             </Link>
@@ -583,7 +583,7 @@ export function DashboardWorkspace({
                 size={20}
                 className="text-primary"
               />
-              <span className="text-[10px] leading-4 font-medium">
+              <span className="text-[12px] leading-4 font-medium">
                 Check-in
               </span>
             </Link>
