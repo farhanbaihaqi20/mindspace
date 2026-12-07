@@ -8,10 +8,7 @@ import {
   isValidCalendarDate,
   runRecommendationEngine,
 } from "@/lib/engine/engine";
-import type {
-  GeneratedPlanSummary,
-  PlanInputSnapshot,
-} from "@/lib/engine/types";
+import type { GeneratedPlanSummary } from "@/lib/engine/types";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AvailabilityBlockRow,
@@ -141,6 +138,9 @@ export async function generatePlanAction(
       .from("daily_checkins")
       .select(CHECKIN_SELECT_COLUMNS)
       .eq("user_id", user.id)
+      // Audit fix C2 (2026-12-07): only check-ins on or before the plan date
+      // may inform a plan for that date.
+      .lte("local_date", targetDate)
       .order("local_date", { ascending: false })
       .limit(1)
       .returns<DailyCheckinRow[]>(),
@@ -149,6 +149,9 @@ export async function generatePlanAction(
       .select("id, plan_date, version, accepted_at")
       .eq("user_id", user.id)
       .eq("status", "accepted")
+      // Audit fix B8 (2026-12-07): the accepted-plan context recorded in the
+      // snapshot must belong to the same plan_date being generated.
+      .eq("plan_date", targetDate)
       .order("accepted_at", { ascending: false })
       .limit(1)
       .returns<
@@ -315,105 +318,5 @@ export async function generatePlanAction(
       checkinDateUsed: engineResult.capacity.checkinDateUsed,
     },
     message: "Draft rencana berhasil disusun.",
-  };
-}
-
-export async function getLatestDraftPlanAction(
-  planDate: string,
-): Promise<EngineActionResult<GeneratedPlanSummary | null>> {
-  const parsedDate = PLAN_DATE_SCHEMA.safeParse(planDate);
-  if (!parsedDate.success) {
-    return {
-      ok: false,
-      code: "VALIDATION_ERROR",
-      message: "Tanggal rencana tidak valid.",
-      fieldErrors: {
-        plan_date:
-          parsedDate.error.issues[0]?.message ??
-          "Tanggal rencana tidak valid.",
-      },
-    };
-  }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    return {
-      ok: false,
-      code: "UNAUTHENTICATED",
-      message: "Sesi akun tidak aktif. Silakan masuk kembali.",
-    };
-  }
-
-  const { data: draftPlan, error: planError } = await supabase
-    .from("schedule_plans")
-    .select(SCHEDULE_PLAN_SELECT_COLUMNS)
-    .eq("user_id", user.id)
-    .eq("plan_date", parsedDate.data)
-    .eq("status", "draft")
-    .order("version", { ascending: false })
-    .limit(1)
-    .maybeSingle<SchedulePlanRow>();
-
-  if (planError) {
-    return {
-      ok: false,
-      code: "INTERNAL_ERROR",
-      message: "Gagal memuat draft rencana. Silakan coba lagi.",
-    };
-  }
-
-  if (!draftPlan) {
-    return {
-      ok: true,
-      data: null,
-    };
-  }
-
-  const { data: items, error: itemsError } = await supabase
-    .from("schedule_items")
-    .select(SCHEDULE_ITEM_SELECT_COLUMNS)
-    .eq("plan_id", draftPlan.id)
-    .order("starts_at", { ascending: true })
-    .returns<ScheduleItemRow[]>();
-
-  if (itemsError || !items) {
-    return {
-      ok: false,
-      code: "INTERNAL_ERROR",
-      message: "Gagal memuat item jadwal draft. Silakan coba lagi.",
-    };
-  }
-
-  const snapshot = draftPlan.input_snapshot as Partial<PlanInputSnapshot>;
-
-  return {
-    ok: true,
-    data: {
-      plan: draftPlan,
-      items,
-      feasibility: snapshot.feasibility ?? {
-        status: "feasible",
-        total_task_minutes: 0,
-        total_usable_minutes: 0,
-        placed_focus_minutes: 0,
-        placed_break_minutes: 0,
-        deficit_minutes: 0,
-        outside_active_hours_minutes: 0,
-        has_overlap_conflict: false,
-        unplaced_tasks: [],
-        conflicts: [],
-        adjustments: [],
-      },
-      checkinFallbackLabel:
-        snapshot.checkin?.fallback_label ??
-        "Rekomendasi tidak memakai check-in hari ini; menggunakan preferensi ritme dasar.",
-      checkinStatus: snapshot.checkin?.status ?? "none",
-      checkinDateUsed: snapshot.checkin?.local_date ?? null,
-    },
   };
 }
