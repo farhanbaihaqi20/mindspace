@@ -1,8 +1,55 @@
-import { formatInTimeZone } from "date-fns-tz";
+import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 import { id as idLocale } from "date-fns/locale";
 import { DEFAULT_TIMEZONE, isValidIanaTimezone } from "@/lib/profile/constants";
 
 export const DASHBOARD_ACTIVE_TASKS_LIMIT = 3;
+export const DASHBOARD_SCHEDULE_ITEMS_LIMIT = 5;
+
+export function selectDashboardScheduleWindow<
+  T extends { starts_at: string; ends_at: string },
+>(
+  items: T[],
+  timezone?: string | null,
+  nowDate: Date = new Date(),
+  limit: number = DASHBOARD_SCHEDULE_ITEMS_LIMIT,
+): {
+  visibleItems: T[];
+  hiddenItemsCount: number;
+} {
+  if (items.length <= limit) {
+    return {
+      visibleItems: items,
+      hiddenItemsCount: 0,
+    };
+  }
+
+  const safeTz = resolveDashboardTimezone(timezone);
+  const zonedNowMs = toZonedTime(nowDate, safeTz).getTime();
+
+  // First item that is currently running (starts_at <= now < ends_at) or upcoming (ends_at > now)
+  const firstActiveOrUpcomingIndex = items.findIndex((item) => {
+    const zonedEndMs = toZonedTime(new Date(item.ends_at), safeTz).getTime();
+    return zonedEndMs > zonedNowMs;
+  });
+
+  if (firstActiveOrUpcomingIndex === -1) {
+    // All items today have passed -> show the last `limit` items
+    const visibleItems = items.slice(Math.max(0, items.length - limit));
+    return {
+      visibleItems,
+      hiddenItemsCount: Math.max(0, items.length - visibleItems.length),
+    };
+  }
+
+  const visibleItems = items.slice(
+    firstActiveOrUpcomingIndex,
+    firstActiveOrUpcomingIndex + limit,
+  );
+  return {
+    visibleItems,
+    hiddenItemsCount: Math.max(0, items.length - visibleItems.length),
+  };
+}
 
 export function resolveDashboardTimezone(timezone?: string | null): string {
   const trimmed = timezone?.trim() ?? "";

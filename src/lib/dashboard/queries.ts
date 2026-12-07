@@ -7,6 +7,7 @@ import {
   DASHBOARD_ACTIVE_TASKS_LIMIT,
   getDashboardTodayDate,
   resolveDashboardTimezone,
+  selectDashboardScheduleWindow,
 } from "@/lib/dashboard/constants";
 import type { PlanInputSnapshot } from "@/lib/engine/types";
 import {
@@ -53,8 +54,11 @@ export type DashboardScheduleWidgetData = {
   todayLocalDate: string;
   acceptedPlan: {
     id: string;
+    planDate: string;
     version: number;
     accepted_at: string | null;
+    totalItemsCount: number;
+    hiddenItemsCount: number;
     items: DashboardScheduleItem[];
   } | null;
   pendingDraft: DashboardDraftNotice | null;
@@ -162,10 +166,14 @@ export async function loadScheduleWidget({
   supabase,
   userId,
   todayLocalDate,
+  timezone,
+  nowDate = new Date(),
 }: {
   supabase: SupabaseClient;
   userId: string;
   todayLocalDate: string;
+  timezone: string;
+  nowDate?: Date;
 }): Promise<WidgetQueryResult<DashboardScheduleWidgetData>> {
   const [acceptedRes, todayDraftRes, otherDraftRes] = await Promise.all([
     supabase
@@ -280,11 +288,20 @@ export async function loadScheduleWidget({
       };
     });
 
+    const windowed = selectDashboardScheduleWindow(
+      enrichedItems,
+      timezone,
+      nowDate,
+    );
+
     acceptedPlan = {
       id: acceptedPlanRow.id,
+      planDate: acceptedPlanRow.plan_date,
       version: acceptedPlanRow.version,
       accepted_at: acceptedPlanRow.accepted_at,
-      items: enrichedItems,
+      totalItemsCount: enrichedItems.length,
+      hiddenItemsCount: windowed.hiddenItemsCount,
+      items: windowed.visibleItems,
     };
   }
 
@@ -422,7 +439,12 @@ export async function loadDashboardInitialData({
     await Promise.all([
       loadCheckinWidget({ supabase, userId, todayLocalDate }),
       loadTasksWidget({ supabase, userId }),
-      loadScheduleWidget({ supabase, userId, todayLocalDate }),
+      loadScheduleWidget({
+        supabase,
+        userId,
+        todayLocalDate,
+        timezone,
+      }),
       loadFocusActivityWidget({
         supabase,
         userId,

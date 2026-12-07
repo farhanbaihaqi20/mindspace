@@ -767,11 +767,11 @@ export function DashboardWorkspace({
 
       {/* Row 2:
           Desktop: Left = Tugas Hari Ini (row-span-2) | Right = Jadwal Aktif (Accepted) + Aktivitas Fokus
-          Mobile:  4. Jadwal Aktif -> 5. Tugas Hari Ini -> Bottom quick actions (+ Tugas, Mulai Fokus) */}
+          Mobile:  4. Tugas Hari Ini -> Quick actions (+ Tugas, Mulai Fokus) -> 5. Jadwal Aktif (terbatas) */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        {/* 4 (Mobile) / Right Top (Desktop): Jadwal Aktif */}
+        {/* 5 (Mobile) / Right Top (Desktop): Jadwal Aktif */}
         <Card
-          className="order-1 flex flex-col gap-2 p-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:gap-4 lg:p-6"
+          className="order-3 flex flex-col gap-2 p-4 lg:order-none lg:col-start-2 lg:row-start-1 lg:gap-4 lg:p-6"
           data-testid="dashboard-schedule-widget"
         >
           <div className="flex items-center justify-between gap-2">
@@ -821,9 +821,10 @@ export function DashboardWorkspace({
                         return (
                           <li
                             key={item.id}
-                            className="flex items-center justify-between gap-3 rounded-control border border-border bg-sand/50 px-3 py-2"
+                            data-testid="dashboard-schedule-break-row"
+                            className="flex items-center justify-between gap-3 rounded-badge border border-border bg-sand/50 px-3 py-1"
                           >
-                            <span className="min-w-0 truncate text-[14px] leading-[22px] text-ink">
+                            <span className="min-w-0 truncate text-[13px] leading-[18px] text-ink">
                               {item.title}
                             </span>
                             <span className="shrink-0 text-[12px] leading-4 font-medium text-danger">
@@ -880,6 +881,21 @@ export function DashboardWorkspace({
                 </div>
               )}
 
+              {/* Overflow summary link when accepted plan has > 5 items */}
+              {scheduleData.acceptedPlan &&
+              scheduleData.acceptedPlan.hiddenItemsCount > 0 ? (
+                <Link
+                  href="/planner"
+                  data-testid="dashboard-schedule-more-link"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center rounded-control border border-border bg-surface px-3 py-2 text-[13px] leading-5 font-medium text-ink transition-colors hover:border-primary/50"
+                >
+                  <span className="truncate">
+                    + {scheduleData.acceptedPlan.hiddenItemsCount} item lagi ·{" "}
+                    <span className="text-primary">Lihat Jadwal Lengkap</span>
+                  </span>
+                </Link>
+              ) : null}
+
               {/* Draft Notice: strictly ONE separate row inside the same card (bg-sand/40) */}
               {scheduleData.pendingDraft ? (
                 <Link
@@ -912,9 +928,9 @@ export function DashboardWorkspace({
           ) : null}
         </Card>
 
-        {/* 5 (Mobile) / Left (Desktop): Tugas Hari Ini */}
+        {/* 4 (Mobile) / Left (Desktop): Tugas Hari Ini */}
         <Card
-          className="order-2 flex flex-col gap-2 p-4 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:gap-4 lg:p-6"
+          className="order-1 flex flex-col gap-2 p-4 lg:order-none lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:gap-4 lg:p-6"
           data-testid="dashboard-tasks-widget"
         >
           {/* Card Header */}
@@ -1052,8 +1068,8 @@ export function DashboardWorkspace({
           ) : null}
         </Card>
 
-        {/* Mobile bottom quick actions (frame 7:587: "+ Tugas" + "Mulai Fokus") */}
-        <div className="order-3 flex items-center justify-end gap-2 lg:hidden">
+        {/* Mobile quick actions attached directly under Tugas Hari Ini ("+ Tugas" + "Mulai Fokus") */}
+        <div className="order-2 flex items-center justify-end gap-2 lg:hidden">
           <Button
             type="button"
             variant="outline"

@@ -115,6 +115,7 @@ export async function refreshScheduleWidgetAction(): Promise<
     supabase: ctx.supabase,
     userId: ctx.user.id,
     todayLocalDate: ctx.todayLocalDate,
+    timezone: ctx.timezone,
   });
 
   if (!res.ok) {
