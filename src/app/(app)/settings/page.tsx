@@ -71,6 +71,7 @@ async function SettingsContent() {
     <SettingsForm
       initialProfile={effectiveProfile}
       fallbackDisplayName={fallbackDisplayName}
+      userEmail={session.user.email ?? ""}
       availabilitySlot={
         <AvailabilitySection
           initialBlocks={blocksError ? [] : (blocks ?? [])}
@@ -129,12 +130,13 @@ function SettingsPageSkeleton() {
         <div className="h-16 rounded-control bg-background" />
       </div>
 
-      {/* Privasi & Sesi skeletons */}
+      {/* Privasi, Hapus Akun & Sesi skeletons */}
       <div className="flex flex-col gap-4 rounded-card border border-border bg-surface p-5 lg:p-6">
         <div className="h-6 w-52 rounded-control bg-tint" />
         <div className="h-12 rounded-control bg-background" />
         <div className="h-12 rounded-control bg-background" />
       </div>
+      <div className="h-24 rounded-card border border-danger/40 bg-surface p-5 lg:p-6" />
       <div className="h-20 rounded-card border border-border bg-surface p-5 lg:p-6" />
     </div>
   );

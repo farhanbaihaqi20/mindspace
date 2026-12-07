@@ -1,10 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { clearRecoveryCookies } from "@/lib/auth/recovery";
 import {
+  deleteAccountSchema,
   onboardingConsentSchema,
   onboardingRhythmSchema,
   updateProfileSchema,
+  type DeleteAccountInput,
   type OnboardingConsentInput,
   type OnboardingRhythmInput,
   type UpdateProfileInput,
@@ -15,6 +18,7 @@ import {
 } from "@/lib/profile/skip-cookie";
 import { markPlansStale } from "@/lib/engine/stale";
 import { markInsightReportsStale } from "@/lib/insights/stale";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { ProfileRow } from "@/types/database";
 
@@ -356,5 +360,112 @@ export async function skipOnboardingSessionAction(): Promise<OnboardingRedirectR
   return {
     ok: true,
     redirectTo: "/dashboard",
+  };
+}
+
+export type DeleteAccountErrorCode =
+  | "VALIDATION_ERROR"
+  | "UNAUTHENTICATED"
+  | "FORBIDDEN"
+  | "DELETE_FAILED";
+
+export type DeleteAccountActionResult =
+  | {
+      ok: true;
+      redirectTo: "/login?account=deleted";
+    }
+  | {
+      ok: false;
+      code: DeleteAccountErrorCode;
+      message: string;
+      fieldErrors?: Record<string, string>;
+    };
+
+/**
+ * Permanently deletes the currently authenticated user's auth record and all
+ * user-owned rows (CON-20: no retention period, no soft delete, no grace period).
+ * Relies on S1 ON DELETE CASCADE FKs from all 9 user tables to auth.users(id)
+ * so deletion executes atomically in a single database transaction.
+ */
+export async function deleteAccountAction(
+  input: DeleteAccountInput,
+): Promise<DeleteAccountActionResult> {
+  const parsed = deleteAccountSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      code: "VALIDATION_ERROR",
+      message:
+        "Masukkan alamat email akunmu persis untuk mengonfirmasi penghapusan permanen.",
+      fieldErrors: mapZodIssues(parsed.error.issues),
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user || !user.email) {
+    return {
+      ok: false,
+      code: "UNAUTHENTICATED",
+      message:
+        "Sesi akun tidak aktif. Silakan masuk kembali untuk melanjutkan.",
+    };
+  }
+
+  if (parsed.data.confirmEmail !== user.email) {
+    return {
+      ok: false,
+      code: "FORBIDDEN",
+      message:
+        "Alamat email konfirmasi tidak cocok dengan akun yang sedang masuk.",
+      fieldErrors: {
+        confirmEmail:
+          "Alamat email harus sama persis dengan email akun yang sedang masuk.",
+      },
+    };
+  }
+
+  const adminClient = createAdminClient();
+  if (!adminClient) {
+    return {
+      ok: false,
+      code: "DELETE_FAILED",
+      message:
+        "Layanan penghapusan akun belum tersedia saat ini. Tidak ada data yang dihapus.",
+    };
+  }
+
+  const { error: deleteError } = await adminClient.auth.admin.deleteUser(
+    user.id,
+    false,
+  );
+
+  if (deleteError) {
+    return {
+      ok: false,
+      code: "DELETE_FAILED",
+      message:
+        "Penghapusan akun gagal diproses di server. Tidak ada perubahan yang dikonfirmasi; silakan coba lagi.",
+    };
+  }
+
+  await clearRecoveryCookies();
+  await clearOnboardingSkippedCookie();
+
+  try {
+    await supabase.auth.signOut({ scope: "local" });
+  } catch {
+    // Session is already removed on auth.users deletion.
+  }
+
+  revalidatePath("/", "layout");
+
+  return {
+    ok: true,
+    redirectTo: "/login?account=deleted",
   };
 }

@@ -7,6 +7,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { registerAction } from "@/lib/auth/actions";
 import { registerSchema, type RegisterInput } from "@/lib/auth/schemas";
+import {
+  PRIVACY_LINK_LABEL,
+  PRIVACY_PAGE_PATH,
+} from "@/lib/privacy/content";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -196,6 +200,15 @@ export function RegisterForm() {
                 {errors.consent.message}
               </p>
             ) : null}
+            <div className="flex flex-wrap items-center gap-x-1.5 text-[13px] leading-5 text-muted">
+              <span>Baca</span>
+              <Link
+                href={PRIVACY_PAGE_PATH}
+                className="inline-flex min-h-[44px] items-center font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+              >
+                {PRIVACY_LINK_LABEL}
+              </Link>
+            </div>
           </div>
 
           {serverError ? (

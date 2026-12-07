@@ -61,11 +61,13 @@ export function SectionSaveBar({
   isSubmitting,
   submitLabel,
   submittingLabel = "Menyimpan...",
+  buttonClassName,
 }: {
   isDirty: boolean;
   isSubmitting: boolean;
   submitLabel: string;
   submittingLabel?: string;
+  buttonClassName?: string;
 }) {
   return (
     <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
@@ -77,7 +79,7 @@ export function SectionSaveBar({
         variant="primary"
         size="default"
         disabled={!isDirty || isSubmitting}
-        className="w-full shrink-0 sm:w-auto"
+        className={buttonClassName ? `w-full shrink-0 sm:w-auto ${buttonClassName}` : "w-full shrink-0 sm:w-auto"}
       >
         {isSubmitting ? submittingLabel : submitLabel}
       </Button>

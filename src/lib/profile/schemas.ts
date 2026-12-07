@@ -127,3 +127,13 @@ export type OnboardingConsentInput = z.infer<typeof onboardingConsentSchema>;
 export type OnboardingRhythmInput = z.infer<typeof onboardingRhythmSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type SettingsFormInput = z.infer<typeof settingsFormSchema>;
+
+export const deleteAccountSchema = z
+  .object({
+    confirmEmail: z
+      .string()
+      .min(1, "Masukkan alamat email akunmu untuk mengonfirmasi."),
+  })
+  .strict();
+
+export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;

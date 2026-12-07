@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { DeleteAccountSection } from "@/features/settings/components/delete-account-section";
 import { PrivacySection } from "@/features/settings/components/privacy-section";
 import { ProfileSection } from "@/features/settings/components/profile-section";
 import { RhythmSection } from "@/features/settings/components/rhythm-section";
@@ -15,12 +16,14 @@ import type { ProfileRow } from "@/types/database";
 type SettingsFormProps = {
   initialProfile: ProfileRow;
   fallbackDisplayName: string;
+  userEmail: string;
   availabilitySlot?: React.ReactNode;
 };
 
 export function SettingsForm({
   initialProfile,
   fallbackDisplayName,
+  userEmail,
   availabilitySlot,
 }: SettingsFormProps) {
   const router = useRouter();
@@ -79,7 +82,10 @@ export function SettingsForm({
       {/* 4. Privasi & Penggunaan Data */}
       <PrivacySection profile={savedProfile} onSaved={handleSectionSaved} />
 
-      {/* 5. Sesi */}
+      {/* 5. Zona Berbahaya — Hapus Akun & Semua Data (S12) */}
+      <DeleteAccountSection userEmail={userEmail} />
+
+      {/* 6. Sesi */}
       <section aria-labelledby="settings-section-session">
         <Card size="lg" tone="surface" className="p-5 lg:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -94,7 +100,7 @@ export function SettingsForm({
                 type="submit"
                 variant="outline"
                 size="default"
-                className="w-full sm:w-auto"
+                className="min-h-[44px] w-full sm:w-auto"
               >
                 <MaterialIcon name="logout" size={18} />
                 <span>Keluar</span>

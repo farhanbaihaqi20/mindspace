@@ -8,6 +8,10 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginAction } from "@/lib/auth/actions";
 import { loginSchema, type LoginInput } from "@/lib/auth/schemas";
+import {
+  PRIVACY_LINK_LABEL,
+  PRIVACY_PAGE_PATH,
+} from "@/lib/privacy/content";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -17,9 +21,13 @@ import { cn } from "@/lib/utils";
 
 type LoginFormProps = {
   resetSuccess?: boolean;
+  accountDeleted?: boolean;
 };
 
-export function LoginForm({ resetSuccess = false }: LoginFormProps) {
+export function LoginForm({
+  resetSuccess = false,
+  accountDeleted = false,
+}: LoginFormProps) {
   const router = useRouter();
   const [serverError, setServerError] = React.useState<string | null>(null);
 
@@ -119,6 +127,15 @@ export function LoginForm({ resetSuccess = false }: LoginFormProps) {
           </div>
         ) : null}
 
+        {accountDeleted ? (
+          <div
+            role="status"
+            className="rounded-control border border-border bg-tint p-3 text-[14px] leading-[22px] text-ink"
+          >
+            Akunmu dan seluruh data pribadinya telah dihapus secara permanen.
+          </div>
+        ) : null}
+
         <form
           noValidate
           onSubmit={handleSubmit(onSubmit)}
@@ -212,6 +229,15 @@ export function LoginForm({ resetSuccess = false }: LoginFormProps) {
               Lupa kata sandi?
             </Link>
           </div>
+        </div>
+
+        <div className="flex items-center justify-center border-t border-border pt-2">
+          <Link
+            href={PRIVACY_PAGE_PATH}
+            className="inline-flex min-h-[44px] items-center text-[13px] leading-5 font-medium text-primary underline underline-offset-4 hover:text-primary/80"
+          >
+            {PRIVACY_LINK_LABEL}
+          </Link>
         </div>
       </Card>
     </div>

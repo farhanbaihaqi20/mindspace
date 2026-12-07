@@ -5,16 +5,21 @@ import { LoginForm } from "@/features/auth/components/login-form";
 async function LoginContent({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string }>;
+  searchParams: Promise<{ reset?: string; account?: string }>;
 }) {
   const params = await searchParams;
-  return <LoginForm resetSuccess={params.reset === "success"} />;
+  return (
+    <LoginForm
+      resetSuccess={params.reset === "success"}
+      accountDeleted={params.account === "deleted"}
+    />
+  );
 }
 
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ reset?: string }>;
+  searchParams: Promise<{ reset?: string; account?: string }>;
 }) {
   return (
     <AuthShell

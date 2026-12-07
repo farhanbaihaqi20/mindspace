@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +11,10 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
+import {
+  PRIVACY_LINK_LABEL,
+  PRIVACY_PAGE_PATH,
+} from "@/lib/privacy/content";
 import {
   completeOnboardingAction,
   saveOnboardingConsentAction,
@@ -314,24 +319,36 @@ export function OnboardingWizard({
                 className="flex flex-col gap-4 border border-border p-4 lg:border-0 lg:bg-transparent lg:p-0"
               >
                 <div className="flex flex-col gap-3">
-                  <label className="flex cursor-pointer items-start gap-3 rounded-control border border-border bg-background/50 p-4 transition-colors hover:bg-tint/30">
+                  <div className="flex items-center gap-3 rounded-control border border-border bg-background/50 px-4 py-2 transition-colors hover:bg-tint/30">
                     <input
+                      id="onboarding-consent-data"
                       type="checkbox"
-                      aria-label="Saya menyetujui pemrosesan data check-in, tugas, dan jadwal untuk personalisasi ritme belajar"
-                      className="mt-0.5 size-5 shrink-0 cursor-pointer rounded-[4px] border border-border accent-primary"
+                      aria-label={`Saya menyetujui ${PRIVACY_LINK_LABEL}`}
+                      className="size-5 shrink-0 cursor-pointer rounded-[4px] border border-border accent-primary"
                       {...consentForm.register("consentDataProcessing")}
                     />
-                    <span className="text-[14px] leading-[22px] font-medium text-ink">
-                      Saya menyetujui pemrosesan data check-in, tugas, dan jadwal
-                      untuk personalisasi ritme belajar.
-                    </span>
-                  </label>
+                    <div className="flex flex-1 flex-wrap items-center gap-x-1 text-[14px] leading-[22px] font-medium text-ink">
+                      <label
+                        htmlFor="onboarding-consent-data"
+                        className="inline-flex min-h-[44px] cursor-pointer items-center"
+                      >
+                        Saya menyetujui
+                      </label>
+                      <Link
+                        href={PRIVACY_PAGE_PATH}
+                        className="inline-flex min-h-[44px] items-center font-semibold text-primary underline underline-offset-4 hover:text-primary/80"
+                      >
+                        {PRIVACY_LINK_LABEL}
+                      </Link>
+                      <span aria-hidden="true">.</span>
+                    </div>
+                  </div>
 
-                  <label className="flex cursor-pointer items-start gap-3 rounded-control border border-border bg-background/50 p-4 transition-colors hover:bg-tint/30">
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-control border border-border bg-background/50 px-4 py-3 transition-colors hover:bg-tint/30">
                     <input
                       type="checkbox"
                       aria-label="Saya menyetujui pengingat notifikasi untuk sesi fokus dan pemulihan"
-                      className="mt-0.5 size-5 shrink-0 cursor-pointer rounded-[4px] border border-border accent-primary"
+                      className="size-5 shrink-0 cursor-pointer rounded-[4px] border border-border accent-primary"
                       {...consentForm.register("consentNotifications")}
                     />
                     <span className="text-[14px] leading-[22px] font-medium text-ink">
