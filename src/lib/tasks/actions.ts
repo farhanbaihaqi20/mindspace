@@ -266,13 +266,31 @@ export async function updateTaskAction(
     };
   }
 
+  // Audit fix A5 (2026-12-07): terminal tasks (completed/cancelled) are
+  // immutable, matching the guard transitionTaskStatusAction already
+  // enforces; previously this edit path only checked archived_at.
+  if (
+    existingTask.status === "completed" ||
+    existingTask.status === "cancelled"
+  ) {
+    return {
+      ok: false,
+      code: "INVALID_STATE",
+      message:
+        existingTask.status === "completed"
+          ? "Tugas yang sudah selesai tidak dapat diubah."
+          : "Tugas yang sudah dibatalkan tidak dapat diubah lagi.",
+    };
+  }
+
   const normalizedDeadline = new Date(parsed.data.deadline_at).toISOString();
+  const normalizedDescription = normalizeDescription(parsed.data.description);
 
   const { data: updatedTask, error: updateError } = await supabase
     .from("tasks")
     .update({
       title: parsed.data.title,
-      description: normalizeDescription(parsed.data.description),
+      description: normalizedDescription,
       deadline_at: normalizedDeadline,
       estimated_minutes: parsed.data.estimated_minutes,
       difficulty: parsed.data.difficulty,
@@ -301,7 +319,20 @@ export async function updateTaskAction(
     };
   }
 
-  await markPlansStale(user.id, "Data tugas diperbarui setelah draft dibuat.");
+  // Audit fix B3 (2026-12-07): only flag drafts when a submitted field
+  // actually differs from the stored task; identical re-saves stay silent.
+  const taskChanged =
+    existingTask.title !== parsed.data.title ||
+    existingTask.description !== normalizedDescription ||
+    new Date(existingTask.deadline_at).toISOString() !== normalizedDeadline ||
+    existingTask.estimated_minutes !== parsed.data.estimated_minutes ||
+    existingTask.difficulty !== parsed.data.difficulty ||
+    existingTask.category !== parsed.data.category ||
+    existingTask.priority !== parsed.data.priority;
+
+  if (taskChanged) {
+    await markPlansStale(user.id, "Data tugas diperbarui setelah draft dibuat.");
+  }
 
   revalidatePath("/tasks");
   revalidatePath("/dashboard");

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { fromZonedTime } from "date-fns-tz";
 import { AVAILABILITY_SELECT_COLUMNS } from "@/lib/availability/constants";
 import {
+  ENGINE_CAPACITY_CONFIG,
   resolveEngineActiveHours,
   resolveEngineTimezone,
 } from "@/lib/engine/constants";
@@ -719,6 +720,16 @@ export async function editDraftPlanAction(
       cleaned.push(item);
     }
 
+    // Audit fix B4 (2026-12-07): also drop a break left dangling at the very
+    // end of the edited list (it only existed as a separator before the
+    // removed focus item).
+    while (
+      cleaned.length > 0 &&
+      cleaned[cleaned.length - 1].item_type === "break"
+    ) {
+      cleaned.pop();
+    }
+
     candidateItems = cleaned.map((item) => ({
       task_id: item.task_id,
       starts_at: item.starts_at,
@@ -773,6 +784,36 @@ export async function editDraftPlanAction(
   );
 
   const nowIso = new Date().toISOString();
+
+  // Audit fix B2 (2026-12-07): the edit path must use the same break length
+  // the engine used for the source draft (10 minutes when the source
+  // check-in reported high stress or low energy/focus, otherwise 5),
+  // derived from the source snapshot check-in with the engine constants,
+  // instead of a hardcoded 5 that made edited drafts report a different
+  // deficit than a regeneration with identical inputs.
+  const sourceCheckin = sourceSnapshot.checkin;
+  const sourceEnergy = sourceCheckin?.energy ?? null;
+  const sourceFocus = sourceCheckin?.focus ?? null;
+  const sourceStress = sourceCheckin?.stress ?? null;
+  const sourceHasWellbeingMetrics =
+    sourceEnergy !== null || sourceFocus !== null || sourceStress !== null;
+  const sourceLowEnergyOrFocus =
+    sourceHasWellbeingMetrics &&
+    ((sourceEnergy !== null &&
+      sourceEnergy <=
+        ENGINE_CAPACITY_CONFIG.wellbeingThresholds.lowEnergyMax) ||
+      (sourceFocus !== null &&
+        sourceFocus <=
+          ENGINE_CAPACITY_CONFIG.wellbeingThresholds.lowFocusMax));
+  const sourceHighStress =
+    sourceHasWellbeingMetrics &&
+    sourceStress !== null &&
+    sourceStress >= ENGINE_CAPACITY_CONFIG.wellbeingThresholds.highStressMin;
+  const editBreakMinutes =
+    sourceHighStress || sourceLowEnergyOrFocus
+      ? ENGINE_CAPACITY_CONFIG.breakMinutes.recovery
+      : ENGINE_CAPACITY_CONFIG.breakMinutes.standard;
+
   const feasibility = checkScheduleFeasibility({
     items: candidateItems,
     tasks: tasksForCheck,
@@ -780,7 +821,7 @@ export async function editDraftPlanAction(
     outsideActiveHoursMinutes,
     availabilityOverlapConflicts,
     unplacedTasks: nextUnplacedTasks,
-    breakMinutesPerTransition: 5,
+    breakMinutesPerTransition: editBreakMinutes,
     timezone: tzResolved.timezone,
     referenceNowIso: sourceSnapshot.reference_now ?? nowIso,
   });
@@ -852,20 +893,24 @@ export async function editDraftPlanAction(
 
   const nextVersion = (latestVersionRows?.[0]?.version ?? sourcePlan.version) + 1;
 
-  const {
-    stale: _ignoredStale,
-    stale_at: _ignoredStaleAt,
-    stale_reason: _ignoredStaleReason,
-    ...cleanSnapshotBase
-  } = sourceSnapshot;
-  void _ignoredStale;
-  void _ignoredStaleAt;
-  void _ignoredStaleReason;
+  // Audit fix A2 (2026-12-07): the edited version INHERITS the stale flag
+  // from the source snapshot. Editing an item does not refresh the task list
+  // or check-in the draft was built from, so dropping the flag here let a
+  // quietly outdated draft present itself as fresh.
+  const { ...cleanSnapshotBase } = sourceSnapshot;
 
   const nextSnapshot: PlanInputSnapshot & { edited_from_version: number } = {
     engine_version: cleanSnapshotBase.engine_version ?? "1.0.0",
     plan_date: sourcePlan.plan_date,
     reference_now: cleanSnapshotBase.reference_now ?? nowIso,
+    score_reference_at: cleanSnapshotBase.score_reference_at,
+    ...(cleanSnapshotBase.stale === true
+      ? {
+          stale: true as const,
+          stale_at: cleanSnapshotBase.stale_at,
+          stale_reason: cleanSnapshotBase.stale_reason,
+        }
+      : {}),
     profile: cleanSnapshotBase.profile ?? {
       timezone: tzResolved.timezone,
       timezone_fallback_used: false,
