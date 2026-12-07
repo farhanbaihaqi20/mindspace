@@ -2,7 +2,7 @@ import { formatInTimeZone } from "date-fns-tz";
 import { id as idLocale } from "date-fns/locale";
 import { DEFAULT_TIMEZONE, isValidIanaTimezone } from "@/lib/profile/constants";
 
-export const DASHBOARD_ACTIVE_TASKS_LIMIT = 5;
+export const DASHBOARD_ACTIVE_TASKS_LIMIT = 3;
 
 export function resolveDashboardTimezone(timezone?: string | null): string {
   const trimmed = timezone?.trim() ?? "";
