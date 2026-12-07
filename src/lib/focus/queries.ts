@@ -185,8 +185,10 @@ export async function loadFocusPageData({
     if (row.phase === "focus") {
       if (row.status === "completed") {
         completedFocusCount += 1;
+        // R4 (keputusan pemilik produk 2026-12-07): total focus minutes only
+        // sum completed sessions, consistent with the session count.
+        totalFocusSeconds += Math.max(0, row.actual_seconds);
       }
-      totalFocusSeconds += Math.max(0, row.actual_seconds);
     } else if (row.phase === "break") {
       totalBreakSeconds += Math.max(0, row.actual_seconds);
     }

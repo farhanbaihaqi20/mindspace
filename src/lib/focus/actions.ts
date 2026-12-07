@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import {
   FOCUS_SESSION_SELECT_COLUMNS,
+  getFocusTodayDate,
+  resolveDefaultFocusMinutes,
   resolveFocusTimezone,
 } from "@/lib/focus/constants";
 import {
@@ -145,9 +147,11 @@ async function buildMutationSuccess(
         session: enrichedSession,
         pageData: {
           timezone: fallbackTimezone,
-          todayLocalDate: nowIso.slice(0, 10),
+          todayLocalDate: getFocusTodayDate(fallbackTimezone),
           serverNowIso: nowIso,
-          defaultFocusMinutes: profile?.focus_preference ?? 45,
+          defaultFocusMinutes: resolveDefaultFocusMinutes(
+            profile?.focus_preference,
+          ),
           activeSession:
             enrichedSession.status === "running" ||
             enrichedSession.status === "paused"
@@ -879,8 +883,14 @@ export async function finishFocusSessionAction(
   );
 }
 
-export async function stopFocusSessionAction(
+// R1 (audit S9+S10, keputusan 2026-12-07): the final status of a stopped
+// session is decided HERE on the server by which exported action the caller
+// used, never by a client-supplied outcome. `cancelled` = confirmed stop from
+// the regular timer controls; `interrupted` = a session that was left behind
+// (tab closed/reloaded) and later ended from the recovery banner.
+async function stopSessionWithStatus(
   input: StopFocusSessionInput,
+  finalStatus: "cancelled" | "interrupted",
 ): Promise<FocusActionResult<FocusMutationPayload>> {
   const parsed = stopFocusSessionSchema.safeParse(input);
   if (!parsed.success) {
@@ -995,7 +1005,7 @@ export async function stopFocusSessionAction(
   const { data: updatedRow, error: updateError } = await supabase
     .from("focus_sessions")
     .update({
-      status: parsed.data.outcome,
+      status: finalStatus,
       ended_at: nowIso,
       actual_seconds: partialActualSeconds,
       paused_seconds: finalPausedSeconds,
@@ -1031,8 +1041,20 @@ export async function stopFocusSessionAction(
     user.id,
     profileRes.profile,
     updatedRow,
-    parsed.data.outcome === "interrupted"
+    finalStatus === "interrupted"
       ? "Sesi sebelumnya dihentikan dan dicatat sebagai terputus."
       : "Sesi dihentikan. Durasi parsial berhasil disimpan.",
   );
+}
+
+export async function stopFocusSessionAction(
+  input: StopFocusSessionInput,
+): Promise<FocusActionResult<FocusMutationPayload>> {
+  return stopSessionWithStatus(input, "cancelled");
+}
+
+export async function interruptFocusSessionAction(
+  input: StopFocusSessionInput,
+): Promise<FocusActionResult<FocusMutationPayload>> {
+  return stopSessionWithStatus(input, "interrupted");
 }

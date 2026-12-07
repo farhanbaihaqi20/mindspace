@@ -7,7 +7,6 @@ import {
 } from "@/lib/focus/constants";
 
 export const FOCUS_PHASE_VALUES = ["focus", "break"] as const;
-export const STOP_OUTCOME_VALUES = ["cancelled", "interrupted"] as const;
 
 export const focusMinutesSchema = z
   .number({
@@ -97,7 +96,6 @@ export const stopFocusSessionSchema = z.object({
   confirm: z.literal(true, {
     error: "Konfirmasi penghentian sesi diperlukan.",
   }),
-  outcome: z.enum(STOP_OUTCOME_VALUES).default("cancelled"),
 });
 
 export type FocusSetupFormValues = z.infer<typeof focusSetupFormSchema>;
