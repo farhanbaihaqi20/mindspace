@@ -5,7 +5,7 @@ Platform produktivitas mahasiswa yang sadar wellbeing: check-in harian opsional,
 MindSpace bukan alat diagnosis, terapi, atau konseling. Skor check-in adalah input refleksi subjektif pengguna; sistem tidak memberi label klinis dan tidak mengklaim sebab-akibat.
 
 Dibangun untuk TECHCOMFEST 2027, kategori Web Application, subtema Smart Lifestyle & Digital Wellbeing.
-
+[]
 ## Fitur
 
 - Autentikasi email dan kata sandi, termasuk reset kata sandi via kode OTP email.
