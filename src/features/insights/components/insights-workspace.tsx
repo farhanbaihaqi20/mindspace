@@ -549,7 +549,10 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
               <p className="truncate text-[12px] leading-4 font-medium text-primary lg:hidden">
                 {reportData.metrics.distinct_data_days}/
                 {reportData.metrics.period_days} hari ·{" "}
-                {reportData.selectedPeriod.timezoneTag} · Digital belum tersedia
+                {reportData.selectedPeriod.timezoneTag} ·{" "}
+                {reportData.metrics.sources.digital_activity_logs.log_count > 0
+                  ? `Digital ${reportData.metrics.sources.digital_activity_logs.total_minutes} mnt`
+                  : "Belum ada catatan digital"}
               </p>
               <p className="hidden text-[16px] leading-6 text-ink lg:block">
                 {formatBannerPatternLine(reportData.metrics)}

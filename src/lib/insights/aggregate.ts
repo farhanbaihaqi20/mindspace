@@ -1,10 +1,16 @@
 import { formatInTimeZone } from "date-fns-tz";
+import {
+  DIGITAL_CATEGORY_LABELS,
+  DIGITAL_CATEGORY_VALUES,
+  emptyDigitalCategoryTotals,
+  type DigitalCategoryTotals,
+} from "@/lib/digital-balance/constants";
 import { summarizeFocusSessionsR4 } from "@/lib/focus/constants";
 import {
   formatDecimalId,
   formatFullWeekdayId,
   formatShortWeekdayId,
-  INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE,
+  INSIGHT_DIGITAL_EMPTY_NOTE,
   INSIGHT_MAX_NARRATIVE_BULLETS,
   INSIGHT_MIN_DISTINCT_DAYS,
   INSIGHT_PERIOD_DAYS,
@@ -15,6 +21,7 @@ import {
 } from "@/lib/insights/constants";
 import type {
   DailyCheckinRow,
+  DigitalActivityLogRow,
   FocusSessionRow,
   TaskRow,
 } from "@/types/database";
@@ -33,6 +40,8 @@ export type InsightDailyBucket = {
   focus_seconds: number;
   completed_focus_sessions: number;
   completed_break_sessions: number;
+  digital_minutes: number;
+  has_digital_log: boolean;
   has_any_data: boolean;
 };
 
@@ -84,7 +93,11 @@ export type InsightMetricsJson = {
       excluded_non_completed_count: number;
     };
     digital_activity_logs: {
-      available: false;
+      available: true;
+      total_minutes: number;
+      log_count: number;
+      distinct_days: number;
+      totals_by_category: DigitalCategoryTotals;
       note: string;
     };
   };
@@ -155,6 +168,17 @@ export type InsightFocusSessionInput = Pick<
   | "updated_at"
 >;
 
+export type InsightDigitalLogInput = Pick<
+  DigitalActivityLogRow,
+  | "id"
+  | "local_date"
+  | "category"
+  | "duration_minutes"
+  | "deleted_at"
+  | "created_at"
+  | "updated_at"
+>;
+
 function parseValidTimestamp(iso: string | null | undefined): number | null {
   if (!iso || typeof iso !== "string") return null;
   const ms = Date.parse(iso);
@@ -203,11 +227,13 @@ function buildSourceFingerprint({
   checkins,
   tasks,
   focusSessions,
+  digitalLogs,
 }: {
   periodOption: InsightPeriodOption;
   checkins: ReadonlyArray<InsightCheckinInput>;
   tasks: ReadonlyArray<InsightTaskInput>;
   focusSessions: ReadonlyArray<InsightFocusSessionInput>;
+  digitalLogs: ReadonlyArray<InsightDigitalLogInput>;
 }): string {
   const checkinSig = [...checkins]
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -227,6 +253,14 @@ function buildSourceFingerprint({
     )
     .join(",");
 
+  const digitalSig = [...digitalLogs]
+    .sort((a, b) => a.id.localeCompare(b.id))
+    .map(
+      (log) =>
+        `${log.id}:${log.local_date}:${log.category}:${log.duration_minutes}:${log.deleted_at ?? "active"}:${log.updated_at}`,
+    )
+    .join(",");
+
   return [
     periodOption.periodStart,
     periodOption.periodEnd,
@@ -234,6 +268,7 @@ function buildSourceFingerprint({
     `c=${checkinSig}`,
     `t=${taskSig}`,
     `f=${sessionSig}`,
+    `d=${digitalSig}`,
     `min=${INSIGHT_MIN_DISTINCT_DAYS}`,
   ].join("|");
 }
@@ -247,11 +282,13 @@ export function buildInsightReportPayload({
   checkins,
   tasks,
   focusSessions,
+  digitalLogs = [],
 }: {
   periodOption: InsightPeriodOption;
   checkins: ReadonlyArray<InsightCheckinInput>;
   tasks: ReadonlyArray<InsightTaskInput>;
   focusSessions: ReadonlyArray<InsightFocusSessionInput>;
+  digitalLogs?: ReadonlyArray<InsightDigitalLogInput>;
 }): InsightComputedReport {
   const { periodStart, periodEnd, timezone, timezoneTag, rangeLabel } =
     periodOption;
@@ -468,6 +505,55 @@ export function buildInsightReportPayload({
   }
 
   // -------------------------------------------------------------------------
+  // 3b. Validate & aggregate digital_activity_logs (FR-DIG-06, S13)
+  // Soft-deleted logs never count. Digital days are reported in coverage
+  // but do not change the FR-INS-04 distinct-days gate.
+  // -------------------------------------------------------------------------
+  const digitalTotalsByCategory = emptyDigitalCategoryTotals();
+  const digitalMinutesPerDate = new Map<string, number>();
+  const digitalLogDates = new Set<string>();
+  let digitalLogCount = 0;
+  let digitalTotalMinutes = 0;
+  let invalidDigitalLogCount = 0;
+
+  for (const log of digitalLogs) {
+    if (log.deleted_at !== null) {
+      continue;
+    }
+    if (
+      !isValidLocalDateString(log.local_date) ||
+      !DIGITAL_CATEGORY_VALUES.includes(log.category) ||
+      !Number.isInteger(log.duration_minutes) ||
+      log.duration_minutes <= 0
+    ) {
+      invalidDigitalLogCount += 1;
+      continue;
+    }
+    if (!periodDateSet.has(log.local_date)) {
+      continue;
+    }
+    digitalTotalsByCategory[log.category] += log.duration_minutes;
+    digitalTotalMinutes += log.duration_minutes;
+    digitalLogCount += 1;
+    digitalLogDates.add(log.local_date);
+    digitalMinutesPerDate.set(
+      log.local_date,
+      (digitalMinutesPerDate.get(log.local_date) ?? 0) + log.duration_minutes,
+    );
+  }
+
+  if (invalidDigitalLogCount > 0) {
+    anomalies.push(
+      `${invalidDigitalLogCount} catatan digital dengan tanggal, kategori, atau durasi tidak valid diabaikan dari metrik.`,
+    );
+  }
+
+  const digitalSourceNote =
+    digitalLogCount > 0
+      ? `Catatan digital tercatat ${digitalTotalMinutes} menit dari ${digitalLogCount} catatan pada ${digitalLogDates.size} hari.`
+      : INSIGHT_DIGITAL_EMPTY_NOTE;
+
+  // -------------------------------------------------------------------------
   // 4. Build daily buckets & count distinct data days (FR-INS-04)
   // -------------------------------------------------------------------------
   const fullDailyBuckets: InsightDailyBucket[] = periodDates.map((localDate) => {
@@ -501,6 +587,8 @@ export function buildInsightReportPayload({
       focus_seconds: dayR4.totalFocusSeconds,
       completed_focus_sessions: dayR4.completedFocusCount,
       completed_break_sessions: dayR4.completedBreakCount,
+      digital_minutes: digitalMinutesPerDate.get(localDate) ?? 0,
+      has_digital_log: digitalLogDates.has(localDate),
       has_any_data: hasAnyData,
     };
   });
@@ -517,6 +605,7 @@ export function buildInsightReportPayload({
     checkins,
     tasks,
     focusSessions,
+    digitalLogs,
   });
 
   const baseSources: InsightMetricsJson["sources"] = {
@@ -541,8 +630,12 @@ export function buildInsightReportPayload({
       excluded_non_completed_count: excludedNonCompletedFocusCount,
     },
     digital_activity_logs: {
-      available: false,
-      note: INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE,
+      available: true,
+      total_minutes: digitalTotalMinutes,
+      log_count: digitalLogCount,
+      distinct_days: digitalLogDates.size,
+      totals_by_category: digitalTotalsByCategory,
+      note: digitalSourceNote,
     },
   };
 
@@ -550,7 +643,7 @@ export function buildInsightReportPayload({
   // 5. Insufficient data gate (FR-INS-04) — NEVER expose trends or charts
   // -------------------------------------------------------------------------
   if (distinctDataDays < INSIGHT_MIN_DISTINCT_DAYS) {
-    const coverageSummary = `Cakupan data: ${distinctDataDays} dari ${INSIGHT_PERIOD_DAYS} hari terisi (ambang minimal ${INSIGHT_MIN_DISTINCT_DAYS} hari) · ${timezone} (${timezoneTag}) · ${INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE}`;
+    const coverageSummary = `Cakupan data: ${distinctDataDays} dari ${INSIGHT_PERIOD_DAYS} hari terisi (ambang minimal ${INSIGHT_MIN_DISTINCT_DAYS} hari) · ${timezone} (${timezoneTag}) · ${digitalSourceNote}`;
     const leadSummary = `Data pada periode ${rangeLabel} (${timezone} · ${timezoneTag}) baru tercatat pada ${distinctDataDays} hari dan masih kurang ${missingDays} hari untuk menyusun ringkasan pola mingguan.`;
 
     return {
@@ -590,8 +683,9 @@ export function buildInsightReportPayload({
           "Isi Daily Check-in (mood, energi, tingkat stres, atau kesiapan fokus).",
           "Tandai tugas yang selesai di halaman Tugas.",
           "Selesaikan sesi fokus di Focus & Recovery hingga status selesai.",
+          "Catat aktivitas digital di Digital Balance bila ingin memasukkannya ke ringkasan.",
         ],
-        digital_source_note: INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE,
+        digital_source_note: digitalSourceNote,
         anomalies,
       },
     };
@@ -656,7 +750,9 @@ export function buildInsightReportPayload({
   const bullets: string[] = [];
 
   bullets.push(
-    `Pada periode ${rangeLabel} (${timezone} · ${timezoneTag}), data tercatat pada ${distinctDataDays} dari ${INSIGHT_PERIOD_DAYS} hari dari modul Check-in, Tugas, dan Sesi Fokus (${INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE}).`,
+    digitalLogCount > 0
+      ? `Pada periode ${rangeLabel} (${timezone} · ${timezoneTag}), data tercatat pada ${distinctDataDays} dari ${INSIGHT_PERIOD_DAYS} hari dari modul Check-in, Tugas, Sesi Fokus, dan Digital Balance.`
+      : `Pada periode ${rangeLabel} (${timezone} · ${timezoneTag}), data tercatat pada ${distinctDataDays} dari ${INSIGHT_PERIOD_DAYS} hari dari modul Check-in, Tugas, dan Sesi Fokus (${INSIGHT_DIGITAL_EMPTY_NOTE}).`,
   );
 
   const dimensionParts: string[] = [];
@@ -715,6 +811,17 @@ export function buildInsightReportPayload({
     );
   }
 
+  if (digitalLogCount > 0 && bullets.length < INSIGHT_MAX_NARRATIVE_BULLETS) {
+    const topCategory = DIGITAL_CATEGORY_VALUES.reduce((best, category) =>
+      digitalTotalsByCategory[category] > digitalTotalsByCategory[best]
+        ? category
+        : best,
+    );
+    bullets.push(
+      `Catatan digital manual tercatat ${digitalTotalMinutes} menit dari ${digitalLogCount} catatan pada ${digitalLogDates.size} hari, dengan total terbesar pada kategori ${DIGITAL_CATEGORY_LABELS[topCategory]} (${digitalTotalsByCategory[topCategory]} menit).`,
+    );
+  }
+
   if (bullets.length < INSIGHT_MAX_NARRATIVE_BULLETS) {
     const daysWithCompletedTask = fullDailyBuckets.filter(
       (d) => d.tasks_completed_count > 0,
@@ -736,7 +843,7 @@ export function buildInsightReportPayload({
         : `Ringkasan tekstual: Puncak durasi fokus tercatat pada hari ${peakFocusBucket.full_day} (${peakFocusBucket.focus_minutes} menit) dari total ${totalFocusMinutes} menit di seluruh ${INSIGHT_PERIOD_DAYS} hari.`
       : `Ringkasan tekstual: Belum ada sesi fokus berstatus selesai pada periode ${rangeLabel} (${timezoneTag}).`;
 
-  const coverageSummary = `CAKUPAN DATA: ${distinctDataDays} DARI ${INSIGHT_PERIOD_DAYS} HARI TERISI (AMBANG AWAL ${INSIGHT_MIN_DISTINCT_DAYS} HARI) · ${timezone} (${timezoneTag}) · ${INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE.toUpperCase()}`;
+  const coverageSummary = `CAKUPAN DATA: ${distinctDataDays} DARI ${INSIGHT_PERIOD_DAYS} HARI TERISI (AMBANG AWAL ${INSIGHT_MIN_DISTINCT_DAYS} HARI) · ${timezone} (${timezoneTag}) · ${digitalSourceNote.toUpperCase()}`;
 
   return {
     status: "ready",
@@ -772,7 +879,7 @@ export function buildInsightReportPayload({
       bullets: cappedBullets,
       chart_text_summary: chartTextSummary,
       guidance: [],
-      digital_source_note: INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE,
+      digital_source_note: digitalSourceNote,
       anomalies,
     },
   };

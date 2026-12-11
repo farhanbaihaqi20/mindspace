@@ -14,8 +14,8 @@ export const INSIGHT_PERIOD_DAYS = 7;
 export const INSIGHT_PERIOD_PRESETS_COUNT = 4;
 export const INSIGHT_MAX_NARRATIVE_BULLETS = 5;
 
-export const INSIGHT_DIGITAL_SOURCE_UNAVAILABLE_NOTE =
-  "Sumber Digital Balance belum tersedia.";
+export const INSIGHT_DIGITAL_EMPTY_NOTE =
+  "Belum ada catatan digital pada periode ini.";
 
 export const MOOD_NUMERIC_SCORES: Record<MoodLevel, number> = {
   very_low: 1,

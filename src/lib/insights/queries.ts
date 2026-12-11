@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   buildInsightReportPayload,
   type InsightCheckinInput,
+  type InsightDigitalLogInput,
   type InsightFocusSessionInput,
   type InsightMetricsJson,
   type InsightNarrativeJson,
@@ -84,11 +85,13 @@ function anySourceUpdatedAfterGeneratedAt({
   checkins,
   tasks,
   focusSessions,
+  digitalLogs,
 }: {
   generatedAtIso: string;
   checkins: ReadonlyArray<InsightCheckinInput>;
   tasks: ReadonlyArray<InsightTaskInput>;
   focusSessions: ReadonlyArray<InsightFocusSessionInput>;
+  digitalLogs: ReadonlyArray<InsightDigitalLogInput>;
 }): boolean {
   const generatedMs = Date.parse(generatedAtIso);
   if (!Number.isFinite(generatedMs)) return true;
@@ -100,6 +103,9 @@ function anySourceUpdatedAfterGeneratedAt({
     if (Date.parse(row.updated_at) > generatedMs) return true;
   }
   for (const row of focusSessions) {
+    if (Date.parse(row.updated_at) > generatedMs) return true;
+  }
+  for (const row of digitalLogs) {
     if (Date.parse(row.updated_at) > generatedMs) return true;
   }
   return false;
@@ -122,7 +128,7 @@ export async function loadOrGenerateInsightReport({
   const periodOptions = listWeeklyPeriodOptions(timezone);
   const selectedPeriod = buildWeeklyPeriodRange(timezone, weekOffset);
 
-  const [checkinsRes, tasksRes, focusRes, existingReportRes] =
+  const [checkinsRes, tasksRes, focusRes, digitalRes, existingReportRes] =
     await Promise.all([
       supabase
         .from("daily_checkins")
@@ -151,6 +157,17 @@ export async function loadOrGenerateInsightReport({
         .in("status", ["completed", "cancelled", "interrupted"])
         .returns<InsightFocusSessionInput[]>(),
       supabase
+        .from("digital_activity_logs")
+        .select(
+          "id, local_date, category, duration_minutes, deleted_at, created_at, updated_at",
+        )
+        .eq("user_id", userId)
+        .gte("local_date", selectedPeriod.periodStart)
+        .lte("local_date", selectedPeriod.periodEnd)
+        .is("deleted_at", null)
+        .order("local_date", { ascending: true })
+        .returns<InsightDigitalLogInput[]>(),
+      supabase
         .from("insight_reports")
         .select(INSIGHT_REPORT_SELECT_COLUMNS)
         .eq("user_id", userId)
@@ -166,6 +183,7 @@ export async function loadOrGenerateInsightReport({
     checkinsRes.error ||
     tasksRes.error ||
     focusRes.error ||
+    digitalRes.error ||
     existingReportRes.error
   ) {
     // Record a failed generation attempt cleanly without returning partial data
@@ -205,6 +223,7 @@ export async function loadOrGenerateInsightReport({
   const checkins = checkinsRes.data ?? [];
   const tasks = tasksRes.data ?? [];
   const focusSessions = focusRes.data ?? [];
+  const digitalLogs = digitalRes.data ?? [];
   const existingReport = existingReportRes.data ?? null;
 
   const computed = buildInsightReportPayload({
@@ -212,6 +231,7 @@ export async function loadOrGenerateInsightReport({
     checkins,
     tasks,
     focusSessions,
+    digitalLogs,
   });
 
   const isFresh =
@@ -228,6 +248,7 @@ export async function loadOrGenerateInsightReport({
       checkins,
       tasks,
       focusSessions,
+      digitalLogs,
     });
 
   if (isFresh && existingReport) {
