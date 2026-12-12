@@ -62,6 +62,21 @@ type DashboardWorkspaceProps = {
   defaultDeadlineLocal: string;
 };
 
+/**
+ * Jalan Pintas mobile (frame Dashboard Mobile 390): enam tile, termasuk
+ * Digital Balance dan Resource Center yang di mobile tidak punya menu
+ * lain (sidebar tersembunyi, bottom nav hanya Beranda/Tugas/Pengaturan).
+ * Ikon mengikuti nav pendukung sidebar (devices, menu_book).
+ */
+const MOBILE_SHORTCUTS = [
+  { href: "/planner", icon: "event_note", label: "Planner" },
+  { href: "/focus", icon: "timer", label: "Fokus" },
+  { href: "/insights", icon: "insights", label: "Insight" },
+  { href: "/checkin", icon: "self_improvement", label: "Check-in" },
+  { href: "/digital-balance", icon: "devices", label: "Balance" },
+  { href: "/resources", icon: "menu_book", label: "Resource" },
+] as const;
+
 function toInitialWidgetState<T>(result: WidgetQueryResult<T>): WidgetState<T> {
   if (result.ok) {
     return {
@@ -499,7 +514,7 @@ export function DashboardWorkspace({
         </div>
       ) : null}
 
-      {/* Row 1 (Desktop: Greeting 1.39fr | Check-in 1fr) + (Mobile: 1. Greeting, 2. Jalan Pintas 4 tiles, 3. Check-in) */}
+      {/* Row 1 (Desktop: Greeting 1.39fr | Check-in 1fr) + (Mobile: 1. Greeting, 2. Jalan Pintas 6 tiles, 3. Check-in) */}
       <section className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.39fr)_minmax(0,1fr)] lg:items-stretch lg:gap-6">
         {/* 1. Greeting Card */}
         <Card className="order-1 flex items-center gap-4 p-4 lg:col-start-1 lg:row-start-1 lg:gap-6 lg:p-6">
@@ -537,58 +552,29 @@ export function DashboardWorkspace({
           </div>
         </Card>
 
-        {/* 2. Mobile-only Jalan Pintas (frame 7:587: 4 square icon tiles) */}
+        {/* 2. Mobile-only Jalan Pintas (frame Dashboard Mobile 390: 6 tile) */}
         <div className="order-2 flex flex-col gap-2 lg:hidden">
           <h2 className="text-[14px] leading-5 font-semibold text-ink">
             Jalan Pintas
           </h2>
           <div className="grid grid-cols-4 justify-items-center gap-3">
-            <Link
-              href="/planner"
-              className="flex size-[65px] flex-col items-center justify-center gap-1 rounded-control border border-border bg-surface text-ink transition-colors hover:bg-tint/40"
-            >
-              <MaterialIcon
-                name="event_note"
-                size={20}
-                className="text-primary"
-              />
-              <span className="text-[12px] leading-4 font-semibold">
-                Planner
-              </span>
-            </Link>
-            <Link
-              href="/focus"
-              className="flex size-[65px] flex-col items-center justify-center gap-1 rounded-control border border-border bg-surface text-ink transition-colors hover:bg-tint/40"
-            >
-              <MaterialIcon name="timer" size={20} className="text-primary" />
-              <span className="text-[12px] leading-4 font-medium">Fokus</span>
-            </Link>
-            <Link
-              href="/insights"
-              className="flex size-[65px] flex-col items-center justify-center gap-1 rounded-control border border-border bg-surface text-ink transition-colors hover:bg-tint/40"
-            >
-              <MaterialIcon
-                name="insights"
-                size={20}
-                className="text-primary"
-              />
-              <span className="text-[12px] leading-4 font-medium">
-                Insight
-              </span>
-            </Link>
-            <Link
-              href="/checkin"
-              className="flex size-[65px] flex-col items-center justify-center gap-1 rounded-control border border-border bg-surface text-ink transition-colors hover:bg-tint/40"
-            >
-              <MaterialIcon
-                name="self_improvement"
-                size={20}
-                className="text-primary"
-              />
-              <span className="text-[12px] leading-4 font-medium">
-                Check-in
-              </span>
-            </Link>
+            {MOBILE_SHORTCUTS.map((shortcut) => (
+              <Link
+                key={shortcut.href}
+                href={shortcut.href}
+                aria-label={shortcut.label}
+                className="flex size-[65px] flex-col items-center justify-center gap-1 rounded-control border border-border bg-surface text-ink transition-colors hover:bg-tint/40 focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none"
+              >
+                <MaterialIcon
+                  name={shortcut.icon}
+                  size={20}
+                  className="text-primary"
+                />
+                <span className="text-[12px] leading-4 font-medium">
+                  {shortcut.label}
+                </span>
+              </Link>
+            ))}
           </div>
         </div>
 

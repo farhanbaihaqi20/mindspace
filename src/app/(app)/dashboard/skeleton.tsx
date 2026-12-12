@@ -17,6 +17,8 @@ export function DashboardPageSkeleton() {
           <div className="size-[65px] rounded-control border border-border bg-surface" />
           <div className="size-[65px] rounded-control border border-border bg-surface" />
           <div className="size-[65px] rounded-control border border-border bg-surface" />
+          <div className="size-[65px] rounded-control border border-border bg-surface" />
+          <div className="size-[65px] rounded-control border border-border bg-surface" />
         </div>
         <div className="h-[146px] rounded-card border border-border bg-tint p-4 lg:p-6" />
       </div>
