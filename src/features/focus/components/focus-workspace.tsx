@@ -9,9 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
 import { Select } from "@/components/ui/select";
+import { NumberField } from "@/components/ui/number-field";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
 import { SessionHistoryCard } from "@/features/focus/components/session-history-card";
@@ -1241,18 +1241,34 @@ export function FocusWorkspace({
                       );
                     })}
                   </div>
-                  <Input
-                    id="focus-duration-input"
-                    type="number"
-                    inputMode="numeric"
-                    disabled={isSessionActive || isMutating}
-                    aria-invalid={Boolean(focusFieldError)}
-                    aria-describedby={
-                      focusFieldError ? "focus-duration-input-error" : undefined
-                    }
-                    {...setupForm.register("focusMinutes", {
-                      valueAsNumber: true,
-                    })}
+                  <Controller
+                    control={setupForm.control}
+                    name="focusMinutes"
+                    render={({ field }) => (
+                      <NumberField
+                        id="focus-duration-input"
+                        name={field.name}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        value={
+                          typeof field.value === "number" &&
+                          !Number.isNaN(field.value)
+                            ? field.value
+                            : null
+                        }
+                        onValueChange={(nextValue) =>
+                          field.onChange(nextValue ?? Number.NaN)
+                        }
+                        min={FOCUS_MIN_MINUTES}
+                        max={FOCUS_MAX_MINUTES}
+                        step={1}
+                        disabled={isSessionActive || isMutating}
+                        aria-invalid={Boolean(focusFieldError)}
+                        aria-describedby={
+                          focusFieldError ? "focus-duration-input-error" : undefined
+                        }
+                      />
+                    )}
                   />
                 </div>
               </Field>
@@ -1290,18 +1306,34 @@ export function FocusWorkspace({
                       );
                     })}
                   </div>
-                  <Input
-                    id="break-duration-input"
-                    type="number"
-                    inputMode="numeric"
-                    disabled={isSessionActive || isMutating}
-                    aria-invalid={Boolean(breakFieldError)}
-                    aria-describedby={
-                      breakFieldError ? "break-duration-input-error" : undefined
-                    }
-                    {...setupForm.register("breakMinutes", {
-                      valueAsNumber: true,
-                    })}
+                  <Controller
+                    control={setupForm.control}
+                    name="breakMinutes"
+                    render={({ field }) => (
+                      <NumberField
+                        id="break-duration-input"
+                        name={field.name}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
+                        value={
+                          typeof field.value === "number" &&
+                          !Number.isNaN(field.value)
+                            ? field.value
+                            : null
+                        }
+                        onValueChange={(nextValue) =>
+                          field.onChange(nextValue ?? Number.NaN)
+                        }
+                        min={BREAK_MIN_MINUTES}
+                        max={BREAK_MAX_MINUTES}
+                        step={1}
+                        disabled={isSessionActive || isMutating}
+                        aria-invalid={Boolean(breakFieldError)}
+                        aria-describedby={
+                          breakFieldError ? "break-duration-input-error" : undefined
+                        }
+                      />
+                    )}
                   />
                 </div>
               </Field>

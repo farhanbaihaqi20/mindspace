@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
 import { RefreshButton } from "@/components/ui/refresh-button";
 import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-time-picker";
+import { NumberField } from "@/components/ui/number-field";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { DeleteDigitalLogDialog } from "@/features/digital-balance/components/delete-digital-log-dialog";
 import { EditDigitalLogDialog } from "@/features/digital-balance/components/edit-digital-log-dialog";
@@ -284,12 +285,21 @@ export function DigitalBalanceWorkspace({
               error={form.formState.errors.localDate?.message}
               className="hidden lg:flex"
             >
-              <Input
-                id="digital-local-date"
-                type="date"
-                className="h-[44px]"
-                disabled={form.formState.isSubmitting}
-                {...form.register("localDate")}
+              <Controller
+                control={form.control}
+                name="localDate"
+                render={({ field }) => (
+                  <DatePicker
+                    id="digital-local-date"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    disabled={form.formState.isSubmitting}
+                    aria-invalid={Boolean(form.formState.errors.localDate)}
+                  />
+                )}
               />
             </Field>
 
@@ -325,17 +335,35 @@ export function DigitalBalanceWorkspace({
               htmlFor="digital-duration"
               error={form.formState.errors.durationMinutesInput?.message}
             >
-              <Input
-                id="digital-duration"
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={1440}
-                step={1}
-                placeholder="Contoh: 45"
-                className="h-[44px]"
-                disabled={form.formState.isSubmitting}
-                {...form.register("durationMinutesInput")}
+              <Controller
+                control={form.control}
+                name="durationMinutesInput"
+                render={({ field }) => (
+                  <NumberField
+                    id="digital-duration"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={
+                      field.value.trim() === ""
+                        ? null
+                        : Number(field.value)
+                    }
+                    onValueChange={(nextValue) =>
+                      field.onChange(
+                        nextValue === null ? "" : String(nextValue),
+                      )
+                    }
+                    min={1}
+                    max={1440}
+                    step={1}
+                    placeholder="Contoh: 45"
+                    disabled={form.formState.isSubmitting}
+                    aria-invalid={Boolean(
+                      form.formState.errors.durationMinutesInput,
+                    )}
+                  />
+                )}
               />
             </Field>
 

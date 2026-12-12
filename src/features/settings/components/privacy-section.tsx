@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import {
   buildPrivacyShortSummary,
   PRIVACY_CONSENT_ITEMS,
@@ -43,45 +44,42 @@ function ConsentToggleRow({
   description,
   ariaLabel,
   disabled,
-  registration,
+  control,
+  name,
 }: {
   id: string;
   title: string;
   description: string;
   ariaLabel: string;
   disabled: boolean;
-  registration: React.InputHTMLAttributes<HTMLInputElement>;
+  control: Control<PrivacySectionInput>;
+  name: "consentDataProcessing" | "consentNotifications";
 }) {
   return (
-    <label
-      htmlFor={id}
-      className="flex cursor-pointer items-center justify-between gap-4 py-4 transition-colors hover:bg-tint/20"
-    >
-      <div className="flex min-w-0 flex-col gap-0.5">
+    <div className="flex items-center justify-between gap-4 py-4 transition-colors hover:bg-tint/20">
+      <label htmlFor={id} className="flex min-w-0 cursor-pointer flex-col gap-0.5">
         <span className="text-[14px] leading-5 font-medium text-ink">
           {title}
         </span>
         <span className="text-[13px] leading-5 text-muted">{description}</span>
-      </div>
-      <span className="relative inline-flex shrink-0 items-center">
-        <input
-          id={id}
-          type="checkbox"
-          aria-label={ariaLabel}
-          disabled={disabled}
-          className="peer sr-only"
-          {...registration}
-        />
-        <span
-          aria-hidden="true"
-          className="inline-flex h-6 w-11 items-center rounded-pill border border-border bg-background transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-primary/50 peer-focus-visible:ring-offset-2 peer-disabled:opacity-50"
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute left-0.5 size-5 rounded-full bg-muted transition-transform peer-checked:translate-x-5 peer-checked:bg-surface"
-        />
-      </span>
-    </label>
+      </label>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <Switch
+            id={id}
+            name={field.name}
+            ref={field.ref}
+            onBlur={field.onBlur}
+            checked={field.value}
+            onCheckedChange={field.onChange}
+            aria-label={ariaLabel}
+            disabled={disabled}
+          />
+        )}
+      />
+    </div>
   );
 }
 
@@ -168,7 +166,8 @@ export function PrivacySection({ profile, onSaved }: PrivacySectionProps) {
               description={PRIVACY_CONSENT_ITEMS.dataProcessing.description}
               ariaLabel="Persetujuan pemrosesan data check-in, tugas, dan jadwal"
               disabled={isSubmitting}
-              registration={form.register("consentDataProcessing")}
+              control={form.control}
+              name="consentDataProcessing"
             />
             <ConsentToggleRow
               id="settings-consent-notifications"
@@ -176,7 +175,8 @@ export function PrivacySection({ profile, onSaved }: PrivacySectionProps) {
               description={PRIVACY_CONSENT_ITEMS.notifications.description}
               ariaLabel="Persetujuan pengingat notifikasi sesi fokus dan pemulihan"
               disabled={isSubmitting}
-              registration={form.register("consentNotifications")}
+              control={form.control}
+              name="consentNotifications"
             />
           </div>
 

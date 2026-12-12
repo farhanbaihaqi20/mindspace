@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { DatePicker, TimePicker } from "@/components/ui/date-time-picker";
 import { useDialogBehavior } from "@/features/tasks/components/use-dialog-behavior";
 import {
   createAvailabilityBlockAction,
@@ -134,8 +135,7 @@ export function AvailabilityFormDialog({
     }
   }, [discardConfirmOpen]);
 
-  function handleStartTimeChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const nextStart = event.target.value;
+  function handleStartTimeChange(nextStart: string) {
     if (
       !endTimeTouched &&
       /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(nextStart)
@@ -315,12 +315,21 @@ export function AvailabilityFormDialog({
             htmlFor="availability-date"
             error={form.formState.errors.date?.message}
           >
-            <Input
-              id="availability-date"
-              type="date"
-              aria-invalid={Boolean(form.formState.errors.date)}
-              disabled={isSubmitting}
-              {...form.register("date")}
+            <Controller
+              control={form.control}
+              name="date"
+              render={({ field }) => (
+                <DatePicker
+                  id="availability-date"
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  aria-invalid={Boolean(form.formState.errors.date)}
+                  disabled={isSubmitting}
+                />
+              )}
             />
           </Field>
 
@@ -330,14 +339,24 @@ export function AvailabilityFormDialog({
               htmlFor="availability-start-time"
               error={form.formState.errors.startTime?.message}
             >
-              <Input
-                id="availability-start-time"
-                type="time"
-                aria-invalid={Boolean(form.formState.errors.startTime)}
-                disabled={isSubmitting}
-                {...form.register("startTime", {
-                  onChange: handleStartTimeChange,
-                })}
+              <Controller
+                control={form.control}
+                name="startTime"
+                render={({ field }) => (
+                  <TimePicker
+                    id="availability-start-time"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={(nextValue) => {
+                      field.onChange(nextValue);
+                      handleStartTimeChange(nextValue);
+                    }}
+                    aria-invalid={Boolean(form.formState.errors.startTime)}
+                    disabled={isSubmitting}
+                  />
+                )}
               />
             </Field>
 
@@ -346,14 +365,24 @@ export function AvailabilityFormDialog({
               htmlFor="availability-end-time"
               error={form.formState.errors.endTime?.message}
             >
-              <Input
-                id="availability-end-time"
-                type="time"
-                aria-invalid={Boolean(form.formState.errors.endTime)}
-                disabled={isSubmitting}
-                {...form.register("endTime", {
-                  onChange: handleEndTimeChange,
-                })}
+              <Controller
+                control={form.control}
+                name="endTime"
+                render={({ field }) => (
+                  <TimePicker
+                    id="availability-end-time"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={(nextValue) => {
+                      field.onChange(nextValue);
+                      handleEndTimeChange();
+                    }}
+                    aria-invalid={Boolean(form.formState.errors.endTime)}
+                    disabled={isSubmitting}
+                  />
+                )}
               />
             </Field>
           </div>

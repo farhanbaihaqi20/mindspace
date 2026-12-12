@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
 import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "@/components/ui/date-time-picker";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { AcceptPlanDialog } from "@/features/planner/components/accept-plan-dialog";
 import { EditDraftDialog } from "@/features/planner/components/edit-draft-dialog";
@@ -133,8 +133,7 @@ export function PlannerWorkspace({
     }
   }
 
-  function handleDateChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const nextDate = event.target.value;
+  function handleDateChange(nextDate: string) {
     setSelectedDate(nextDate);
     if (isValidCalendarDate(nextDate)) {
       void loadDate(nextDate);
@@ -272,13 +271,13 @@ export function PlannerWorkspace({
           >
             Jadwal untuk Tanggal · {timezoneTag}
           </label>
-          <Input
+          <DatePicker
             id="planner-date-input"
-            type="date"
             value={selectedDate}
-            onChange={handleDateChange}
+            onValueChange={handleDateChange}
             disabled={isLoadingDate || isGenerating}
-            className="h-11 w-[142px] px-2.5 text-[14px] lg:h-10 lg:w-[164px] lg:px-4"
+            wrapperClassName="w-[164px] shrink-0 lg:w-[184px]"
+            className="h-11 px-3 text-[14px] lg:h-10"
           />
           <Button
             type="button"

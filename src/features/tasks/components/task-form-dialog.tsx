@@ -5,6 +5,8 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { DateTimePicker } from "@/components/ui/date-time-picker";
+import { NumberField } from "@/components/ui/number-field";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -259,7 +261,7 @@ export function TaskFormDialog({
               rows={3}
               placeholder="Catatan atau detail langkah yang perlu dikerjakan..."
               aria-invalid={Boolean(form.formState.errors.description)}
-              className="w-full rounded-control border border-border bg-surface px-4 py-2.5 text-[14px] leading-[22px] font-normal text-ink placeholder:text-muted transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger"
+              className="w-full resize-none rounded-control border border-border bg-surface px-4 py-2.5 [scrollbar-color:var(--ms-border)_transparent] [scrollbar-width:thin] text-[14px] leading-[22px] font-normal text-ink placeholder:text-muted transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger"
               {...form.register("description")}
             />
           </Field>
@@ -270,11 +272,22 @@ export function TaskFormDialog({
               htmlFor="task-deadline"
               error={form.formState.errors.deadlineLocal?.message}
             >
-              <Input
-                id="task-deadline"
-                type="datetime-local"
-                aria-invalid={Boolean(form.formState.errors.deadlineLocal)}
-                {...form.register("deadlineLocal")}
+              <Controller
+                control={form.control}
+                name="deadlineLocal"
+                render={({ field }) => (
+                  <DateTimePicker
+                    id="task-deadline"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    aria-invalid={Boolean(
+                      form.formState.errors.deadlineLocal,
+                    )}
+                  />
+                )}
               />
             </Field>
 
@@ -283,16 +296,32 @@ export function TaskFormDialog({
               htmlFor="task-estimated-minutes"
               error={form.formState.errors.estimatedMinutes?.message}
             >
-              <Input
-                id="task-estimated-minutes"
-                type="number"
-                min={1}
-                max={1440}
-                step={5}
-                aria-invalid={Boolean(form.formState.errors.estimatedMinutes)}
-                {...form.register("estimatedMinutes", {
-                  valueAsNumber: true,
-                })}
+              <Controller
+                control={form.control}
+                name="estimatedMinutes"
+                render={({ field }) => (
+                  <NumberField
+                    id="task-estimated-minutes"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={
+                      typeof field.value === "number" &&
+                      !Number.isNaN(field.value)
+                        ? field.value
+                        : null
+                    }
+                    onValueChange={(nextValue) =>
+                      field.onChange(nextValue ?? Number.NaN)
+                    }
+                    min={1}
+                    max={1440}
+                    step={5}
+                    aria-invalid={Boolean(
+                      form.formState.errors.estimatedMinutes,
+                    )}
+                  />
+                )}
               />
             </Field>
           </div>

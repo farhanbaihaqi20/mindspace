@@ -5,6 +5,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
+import { TimePicker } from "@/components/ui/date-time-picker";
 import { Field } from "@/components/ui/field";
 import { updateProfileAction } from "@/lib/profile/actions";
 import {
@@ -23,9 +24,6 @@ import {
   type RhythmSectionInput,
 } from "@/features/settings/components/settings-section-schemas";
 import type { ProfileRow } from "@/types/database";
-
-const TIME_INPUT_CLASS_NAME =
-  "h-11 w-full rounded-control border border-border bg-surface px-4 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
 type RhythmSectionProps = {
   profile: ProfileRow;
@@ -169,13 +167,21 @@ export function RhythmSection({ profile, onSaved }: RhythmSectionProps) {
                 htmlFor="settings-active-start"
                 error={form.formState.errors.activeHoursStart?.message}
               >
-                <input
-                  id="settings-active-start"
-                  type="time"
-                  aria-invalid={Boolean(form.formState.errors.activeHoursStart)}
-                  disabled={isSubmitting}
-                  className={TIME_INPUT_CLASS_NAME}
-                  {...form.register("activeHoursStart")}
+                <Controller
+                  control={form.control}
+                  name="activeHoursStart"
+                  render={({ field }) => (
+                    <TimePicker
+                      id="settings-active-start"
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={isSubmitting}
+                      aria-invalid={Boolean(form.formState.errors.activeHoursStart)}
+                    />
+                  )}
                 />
               </Field>
 
@@ -184,13 +190,21 @@ export function RhythmSection({ profile, onSaved }: RhythmSectionProps) {
                 htmlFor="settings-active-end"
                 error={form.formState.errors.activeHoursEnd?.message}
               >
-                <input
-                  id="settings-active-end"
-                  type="time"
-                  aria-invalid={Boolean(form.formState.errors.activeHoursEnd)}
-                  disabled={isSubmitting}
-                  className={TIME_INPUT_CLASS_NAME}
-                  {...form.register("activeHoursEnd")}
+                <Controller
+                  control={form.control}
+                  name="activeHoursEnd"
+                  render={({ field }) => (
+                    <TimePicker
+                      id="settings-active-end"
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      disabled={isSubmitting}
+                      aria-invalid={Boolean(form.formState.errors.activeHoursEnd)}
+                    />
+                  )}
                 />
               </Field>
             </div>

@@ -5,9 +5,10 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { DatePicker } from "@/components/ui/date-time-picker";
+import { NumberField } from "@/components/ui/number-field";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { useDialogBehavior } from "@/features/tasks/components/use-dialog-behavior";
 import { updateDigitalLogAction } from "@/lib/digital-balance/actions";
 import { DIGITAL_CATEGORY_OPTIONS } from "@/lib/digital-balance/constants";
@@ -140,11 +141,21 @@ export function EditDigitalLogDialog({
             htmlFor="edit-digital-local-date"
             error={form.formState.errors.localDate?.message}
           >
-            <Input
-              id="edit-digital-local-date"
-              type="date"
-              className="h-[44px]"
-              {...form.register("localDate")}
+            <Controller
+              control={form.control}
+              name="localDate"
+              render={({ field }) => (
+                <DatePicker
+                  id="edit-digital-local-date"
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={form.formState.isSubmitting}
+                  aria-invalid={Boolean(form.formState.errors.localDate)}
+                />
+              )}
             />
           </Field>
 
@@ -179,15 +190,30 @@ export function EditDigitalLogDialog({
             htmlFor="edit-digital-duration"
             error={form.formState.errors.durationMinutesInput?.message}
           >
-            <Input
-              id="edit-digital-duration"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={1440}
-              step={1}
-              className="h-[44px]"
-              {...form.register("durationMinutesInput")}
+            <Controller
+              control={form.control}
+              name="durationMinutesInput"
+              render={({ field }) => (
+                <NumberField
+                  id="edit-digital-duration"
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={
+                    field.value.trim() === "" ? null : Number(field.value)
+                  }
+                  onValueChange={(nextValue) =>
+                    field.onChange(nextValue === null ? "" : String(nextValue))
+                  }
+                  min={1}
+                  max={1440}
+                  step={1}
+                  disabled={form.formState.isSubmitting}
+                  aria-invalid={Boolean(
+                    form.formState.errors.durationMinutesInput,
+                  )}
+                />
+              )}
             />
           </Field>
 

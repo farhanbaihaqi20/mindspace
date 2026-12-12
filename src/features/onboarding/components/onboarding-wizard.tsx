@@ -9,6 +9,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
 import { Select } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { TimePicker } from "@/components/ui/date-time-picker";
 import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
@@ -45,9 +47,6 @@ type OnboardingWizardProps = {
   initialProfile: ProfileRow;
   initialStep: OnboardingStep;
 };
-
-const TIME_INPUT_CLASS_NAME =
-  "h-11 w-full rounded-control border border-border bg-surface px-4 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
 export function OnboardingWizard({
   initialProfile,
@@ -322,12 +321,21 @@ export function OnboardingWizard({
               >
                 <div className="flex flex-col gap-3">
                   <div className="flex items-center gap-3 rounded-control border border-border bg-background/50 px-4 py-2 transition-colors hover:bg-tint/30">
-                    <input
-                      id="onboarding-consent-data"
-                      type="checkbox"
-                      aria-label={`Saya menyetujui ${PRIVACY_LINK_LABEL}`}
-                      className="size-5 shrink-0 cursor-pointer rounded-[4px] border border-border accent-primary"
-                      {...consentForm.register("consentDataProcessing")}
+                    <Controller
+                      control={consentForm.control}
+                      name="consentDataProcessing"
+                      render={({ field }) => (
+                        <Checkbox
+                          id="onboarding-consent-data"
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          disabled={consentForm.formState.isSubmitting}
+                          aria-label={`Saya menyetujui ${PRIVACY_LINK_LABEL}`}
+                        />
+                      )}
                     />
                     <div className="flex flex-1 flex-wrap items-center gap-x-1 text-[14px] leading-[22px] font-medium text-ink">
                       <label
@@ -346,18 +354,31 @@ export function OnboardingWizard({
                     </div>
                   </div>
 
-                  <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-control border border-border bg-background/50 px-4 py-3 transition-colors hover:bg-tint/30">
-                    <input
-                      type="checkbox"
-                      aria-label="Saya menyetujui pengingat notifikasi untuk sesi fokus dan pemulihan"
-                      className="size-5 shrink-0 cursor-pointer rounded-[4px] border border-border accent-primary"
-                      {...consentForm.register("consentNotifications")}
+                  <div className="flex min-h-[44px] items-center gap-3 rounded-control border border-border bg-background/50 px-4 py-3 transition-colors hover:bg-tint/30">
+                    <Controller
+                      control={consentForm.control}
+                      name="consentNotifications"
+                      render={({ field }) => (
+                        <Checkbox
+                          id="onboarding-consent-notifications"
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          disabled={consentForm.formState.isSubmitting}
+                          aria-label="Saya menyetujui pengingat notifikasi untuk sesi fokus dan pemulihan"
+                        />
+                      )}
                     />
-                    <span className="text-[14px] leading-[22px] font-medium text-ink">
+                    <label
+                      htmlFor="onboarding-consent-notifications"
+                      className="cursor-pointer text-[14px] leading-[22px] font-medium text-ink"
+                    >
                       Saya menyetujui pengingat notifikasi untuk sesi fokus dan
                       pemulihan. (Opsional)
-                    </span>
-                  </label>
+                    </label>
+                  </div>
                 </div>
 
                 <p className="text-[13px] leading-5 text-muted lg:text-[14px] lg:leading-[22px]">
@@ -477,14 +498,23 @@ export function OnboardingWizard({
                     htmlFor="onboarding-active-start"
                     error={rhythmForm.formState.errors.activeHoursStart?.message}
                   >
-                    <input
-                      id="onboarding-active-start"
-                      type="time"
-                      aria-invalid={Boolean(
-                        rhythmForm.formState.errors.activeHoursStart,
+                    <Controller
+                      control={rhythmForm.control}
+                      name="activeHoursStart"
+                      render={({ field }) => (
+                        <TimePicker
+                          id="onboarding-active-start"
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={rhythmForm.formState.isSubmitting}
+                          aria-invalid={Boolean(
+                            rhythmForm.formState.errors.activeHoursStart,
+                          )}
+                        />
                       )}
-                      className={TIME_INPUT_CLASS_NAME}
-                      {...rhythmForm.register("activeHoursStart")}
                     />
                   </Field>
 
@@ -493,14 +523,23 @@ export function OnboardingWizard({
                     htmlFor="onboarding-active-end"
                     error={rhythmForm.formState.errors.activeHoursEnd?.message}
                   >
-                    <input
-                      id="onboarding-active-end"
-                      type="time"
-                      aria-invalid={Boolean(
-                        rhythmForm.formState.errors.activeHoursEnd,
+                    <Controller
+                      control={rhythmForm.control}
+                      name="activeHoursEnd"
+                      render={({ field }) => (
+                        <TimePicker
+                          id="onboarding-active-end"
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          disabled={rhythmForm.formState.isSubmitting}
+                          aria-invalid={Boolean(
+                            rhythmForm.formState.errors.activeHoursEnd,
+                          )}
+                        />
                       )}
-                      className={TIME_INPUT_CLASS_NAME}
-                      {...rhythmForm.register("activeHoursEnd")}
                     />
                   </Field>
                 </div>

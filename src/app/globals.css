@@ -154,3 +154,42 @@
   }
 }
 
+
+/* Sisa visual bawaan browser disamakan ke token: scrollbar, autofill,
+   seleksi teks, dan tombol reveal kata sandi bawaan Edge. */
+* {
+  scrollbar-color: var(--ms-border) transparent;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--ms-border);
+  border-radius: 9999px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::selection {
+  background: var(--ms-tint);
+  color: var(--ms-ink);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--ms-ink);
+  -webkit-box-shadow: 0 0 0 1000px var(--ms-surface) inset;
+  caret-color: var(--ms-ink);
+}
+
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}

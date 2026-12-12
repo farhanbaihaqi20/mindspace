@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { registerAction } from "@/lib/auth/actions";
 import { registerSchema, type RegisterInput } from "@/lib/auth/schemas";
@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 
 export function RegisterForm() {
@@ -27,6 +28,7 @@ export function RegisterForm() {
   } | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
     setError,
@@ -182,12 +184,22 @@ export function RegisterForm() {
                 errors.consent ? "border-danger" : "border-border",
               )}
             >
-              <input
-                id="consent"
-                type="checkbox"
-                aria-invalid={Boolean(errors.consent)}
-                className="mt-0.5 size-4 shrink-0 cursor-pointer rounded-[4px] border border-border accent-primary"
-                {...register("consent")}
+              <Controller
+                control={control}
+                name="consent"
+                render={({ field }) => (
+                  <Checkbox
+                    id="consent"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    checked={field.value}
+                    onCheckedChange={field.onChange}
+                    disabled={isSubmitting}
+                    aria-invalid={Boolean(errors.consent)}
+                    className="mt-0.5"
+                  />
+                )}
               />
               <label
                 htmlFor="consent"

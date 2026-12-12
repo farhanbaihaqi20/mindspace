@@ -2,13 +2,13 @@
 
 import * as React from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
+import { TimePicker } from "@/components/ui/date-time-picker";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { useDialogBehavior } from "@/features/tasks/components/use-dialog-behavior";
 import type { UsableWindowSnapshot } from "@/lib/engine/types";
@@ -185,6 +185,7 @@ export function EditDraftDialog({
         </div>
 
         <form
+          noValidate
           onSubmit={form.handleSubmit(onSubmit)}
           className="mt-5 flex flex-col gap-4"
           aria-busy={form.formState.isSubmitting}
@@ -274,12 +275,23 @@ export function EditDraftDialog({
                 htmlFor="edit-draft-new-start"
                 error={form.formState.errors.new_start_time?.message}
               >
-                <Input
-                  id="edit-draft-new-start"
-                  type="time"
-                  {...form.register("new_start_time")}
-                  disabled={form.formState.isSubmitting}
-                  aria-invalid={Boolean(form.formState.errors.new_start_time)}
+                <Controller
+                  control={form.control}
+                  name="new_start_time"
+                  render={({ field }) => (
+                    <TimePicker
+                      id="edit-draft-new-start"
+                      name={field.name}
+                      ref={field.ref}
+                      onBlur={field.onBlur}
+                      value={field.value ?? ""}
+                      onValueChange={field.onChange}
+                      disabled={form.formState.isSubmitting}
+                      aria-invalid={Boolean(
+                        form.formState.errors.new_start_time,
+                      )}
+                    />
+                  )}
                 />
               </Field>
 
