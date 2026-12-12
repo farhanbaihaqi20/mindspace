@@ -1,38 +1,16 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import {
+  AUTH_ROUTES,
+  isPrivateRoute,
+  proxyRouteNeedsAuth,
+} from "@/lib/auth/proxy-routes";
+import {
   RECOVERY_EMAIL_COOKIE,
   RECOVERY_VERIFIED_COOKIE,
 } from "@/lib/auth/recovery-constants";
 import { ONBOARDING_SKIP_COOKIE } from "@/lib/profile/skip-constants";
 import { getSupabaseEnv } from "@/lib/supabase/env";
-
-const AUTH_ROUTES = new Set([
-  "/login",
-  "/register",
-  "/forgot-password",
-  "/forgot-password/verify",
-]);
-
-const PRIVATE_ROUTE_PREFIXES = [
-  "/dashboard",
-  "/checkin",
-  "/tasks",
-  "/planner",
-  "/focus",
-  "/digital-balance",
-  "/resources",
-  "/insights",
-  "/settings",
-  "/content",
-  "/onboarding",
-];
-
-function isPrivateRoute(pathname: string): boolean {
-  return PRIVATE_ROUTE_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-}
 
 function redirectWithCookies(
   sourceResponse: NextResponse,
@@ -46,6 +24,16 @@ function redirectWithCookies(
 }
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // Route publik (landing, /privacy, path tidak dikenal) tidak pernah
+  // di-redirect berdasarkan sesi. Lewati pemeriksaan sesi sepenuhnya supaya
+  // halaman publik tidak menunggu round-trip ke Supabase Auth; refresh token
+  // yang tertunda akan terjadi pada request route auth/private berikutnya.
+  if (!proxyRouteNeedsAuth(pathname)) {
+    return NextResponse.next({ request });
+  }
+
   let supabaseResponse = NextResponse.next({ request });
   const { url, key } = getSupabaseEnv();
 
@@ -66,16 +54,20 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Proxy hanya butuh keberadaan sesi + id pengguna untuk keputusan redirect.
+  // getClaims() memverifikasi JWT secara lokal terhadap JWKS (ter-cache)
+  // untuk kunci asimetris, tetap me-refresh sesi yang akan kedaluwarsa lewat
+  // getSession() internal, dan fallback ke Auth server (seperti getUser())
+  // untuk kunci simetris. Pemeriksaan otoritatif tetap getUser() di
+  // getAuthenticatedSession() pada layout/page.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const userId = claimsData?.claims.sub ?? null;
 
-  const { pathname } = request.nextUrl;
   const recoveryVerifiedUserId = request.cookies.get(
     RECOVERY_VERIFIED_COOKIE,
   )?.value;
   const isVerifiedRecoverySession =
-    Boolean(user) && recoveryVerifiedUserId === user?.id;
+    Boolean(userId) && recoveryVerifiedUserId === userId;
 
   if (pathname === "/reset-password") {
     if (!isVerifiedRecoverySession) {
@@ -94,7 +86,7 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(supabaseResponse, resetUrl);
   }
 
-  if (!user && isPrivateRoute(pathname)) {
+  if (!userId && isPrivateRoute(pathname)) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";
@@ -102,7 +94,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (
-    !user &&
+    !userId &&
     pathname === "/forgot-password/verify" &&
     !request.cookies.get(RECOVERY_EMAIL_COOKIE)?.value
   ) {
@@ -112,7 +104,7 @@ export async function proxy(request: NextRequest) {
     return redirectWithCookies(supabaseResponse, forgotUrl);
   }
 
-  if (user && AUTH_ROUTES.has(pathname)) {
+  if (userId && AUTH_ROUTES.has(pathname)) {
     if (isVerifiedRecoverySession) {
       const resetUrl = request.nextUrl.clone();
       resetUrl.pathname = "/reset-password";
@@ -123,11 +115,11 @@ export async function proxy(request: NextRequest) {
     const { data: profile } = await supabase
       .from("profiles")
       .select("onboarding_completed")
-      .eq("id", user.id)
+      .eq("id", userId)
       .maybeSingle<{ onboarding_completed: boolean }>();
 
     const skippedUserId = request.cookies.get(ONBOARDING_SKIP_COOKIE)?.value;
-    const isOnboardingSkippedInSession = skippedUserId === user.id;
+    const isOnboardingSkippedInSession = skippedUserId === userId;
 
     const targetUrl = request.nextUrl.clone();
     targetUrl.pathname =

@@ -100,7 +100,7 @@ export async function loadFocusPageData({
   );
   const serverNowIso = new Date().toISOString();
 
-  const [activeSessionsRes, recentSessionsRes, activeTasksRes] =
+  const [activeSessionsRes, recentSessionsRes, activeTasksRes, todayRes] =
     await Promise.all([
       supabase
         .from("focus_sessions")
@@ -127,12 +127,36 @@ export async function loadFocusPageData({
         .in("status", ["todo", "in_progress"])
         .order("deadline_at", { ascending: true })
         .returns<FocusTaskOption[]>(),
+      // Fetch today's finished sessions cleanly in case more than
+      // FOCUS_HISTORY_LIMIT exist today. Query ini independen dari tiga
+      // query di atas, jadi berjalan paralel dalam batch yang sama.
+      supabase
+        .from("focus_sessions")
+        .select("id, status, phase, started_at, actual_seconds, created_at")
+        .eq("user_id", userId)
+        .in("status", ["completed", "cancelled", "interrupted"])
+        .order("started_at", { ascending: false, nullsFirst: false })
+        .limit(200)
+        .returns<
+          Array<
+            Pick<
+              FocusSessionRow,
+              | "id"
+              | "status"
+              | "phase"
+              | "started_at"
+              | "actual_seconds"
+              | "created_at"
+            >
+          >
+        >(),
     ]);
 
   if (
     activeSessionsRes.error ||
     recentSessionsRes.error ||
-    activeTasksRes.error
+    activeTasksRes.error ||
+    todayRes.error
   ) {
     return { data: null, error: true };
   }
@@ -140,34 +164,7 @@ export async function loadFocusPageData({
   const activeRaw = activeSessionsRes.data?.[0] ?? null;
   const recentRaw = recentSessionsRes.data ?? [];
   const activeTasks = activeTasksRes.data ?? [];
-
-  // Fetch today's finished sessions cleanly in case more than FOCUS_HISTORY_LIMIT exist today
-  const { data: todayRowsRaw, error: todayError } = await supabase
-    .from("focus_sessions")
-    .select(
-      "id, status, phase, started_at, actual_seconds, created_at",
-    )
-    .eq("user_id", userId)
-    .in("status", ["completed", "cancelled", "interrupted"])
-    .order("started_at", { ascending: false, nullsFirst: false })
-    .limit(200)
-    .returns<
-      Array<
-        Pick<
-          FocusSessionRow,
-          | "id"
-          | "status"
-          | "phase"
-          | "started_at"
-          | "actual_seconds"
-          | "created_at"
-        >
-      >
-    >();
-
-  if (todayError) {
-    return { data: null, error: true };
-  }
+  const todayRowsRaw = todayRes.data;
 
   let completedFocusCount = 0;
   let totalFocusSeconds = 0;
@@ -193,6 +190,41 @@ export async function loadFocusPageData({
       totalBreakSeconds += Math.max(0, row.actual_seconds);
     }
   }
+
+
+  // Collect all task_ids referenced in active + recent sessions to resolve
+  // titles & statuses. Query tugas tambahan dimulai sekarang supaya berjalan
+  // paralel dengan resolusi konteks URL di bawah, bukan berurutan sesudahnya.
+  const referencedTaskIds = new Set<string>();
+  if (activeRaw?.task_id) referencedTaskIds.add(activeRaw.task_id);
+  for (const row of recentRaw) {
+    if (row.task_id) referencedTaskIds.add(row.task_id);
+  }
+
+  const taskMetaMap = new Map<
+    string,
+    Pick<TaskRow, "id" | "title" | "status">
+  >();
+  for (const t of activeTasks) {
+    taskMetaMap.set(t.id, { id: t.id, title: t.title, status: t.status });
+  }
+
+  const missingTaskIds = Array.from(referencedTaskIds).filter(
+    (id) => !taskMetaMap.has(id),
+  );
+  const extraTasksPromise =
+    missingTaskIds.length > 0
+      ? supabase
+          .from("tasks")
+          .select("id, title, status")
+          .eq("user_id", userId)
+          .in("id", missingTaskIds)
+          .returns<Array<Pick<TaskRow, "id" | "title" | "status">>>()
+          .then(
+            (result) => result.data ?? [],
+            () => [],
+          )
+      : Promise.resolve([]);
 
   // Resolve optional URL context (?planItemId= and/or ?taskId=)
   let initialPlanItemContext: FocusPlanItemContext | null = null;
@@ -290,35 +322,10 @@ export async function loadFocusPageData({
     }
   }
 
-  // Collect all task_ids referenced in active + recent sessions to resolve titles & statuses
-  const referencedTaskIds = new Set<string>();
-  if (activeRaw?.task_id) referencedTaskIds.add(activeRaw.task_id);
-  for (const row of recentRaw) {
-    if (row.task_id) referencedTaskIds.add(row.task_id);
-  }
 
-  const taskMetaMap = new Map<
-    string,
-    Pick<TaskRow, "id" | "title" | "status">
-  >();
-  for (const t of activeTasks) {
-    taskMetaMap.set(t.id, { id: t.id, title: t.title, status: t.status });
-  }
 
-  const missingTaskIds = Array.from(referencedTaskIds).filter(
-    (id) => !taskMetaMap.has(id),
-  );
-  if (missingTaskIds.length > 0) {
-    const { data: extraTasks } = await supabase
-      .from("tasks")
-      .select("id, title, status")
-      .eq("user_id", userId)
-      .in("id", missingTaskIds)
-      .returns<Array<Pick<TaskRow, "id" | "title" | "status">>>();
-
-    for (const extra of extraTasks ?? []) {
-      taskMetaMap.set(extra.id, extra);
-    }
+  for (const extra of await extraTasksPromise) {
+    taskMetaMap.set(extra.id, extra);
   }
 
   const enrichSession = (row: FocusSessionRow): FocusSessionWithTask => {

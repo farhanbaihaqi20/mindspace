@@ -2,6 +2,7 @@ import * as React from "react";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { CenteredCardSkeleton } from "@/components/layout/app-shell-skeleton";
 import { getRecoveryVerifiedUserId } from "@/lib/auth/recovery";
 import {
   getAuthenticatedSession,
@@ -29,7 +30,7 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<div className="min-h-screen w-full bg-background" />}>
+    <Suspense fallback={<CenteredCardSkeleton label="Memuat halaman masuk" />}>
       <GuestOnlyGate>{children}</GuestOnlyGate>
     </Suspense>
   );

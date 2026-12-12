@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
+import { CenteredCardSkeleton } from "@/components/layout/app-shell-skeleton";
 import { OnboardingWizard } from "@/features/onboarding/components/onboarding-wizard";
 import { getRecoveryVerifiedUserId } from "@/lib/auth/recovery";
 import { getAuthenticatedSession } from "@/lib/auth/session";
@@ -88,7 +89,7 @@ export default function OnboardingPage({
   searchParams: Promise<{ step?: string | string[] }>;
 }) {
   return (
-    <Suspense fallback={<div className="min-h-screen w-full bg-background" />}>
+    <Suspense fallback={<CenteredCardSkeleton label="Memuat pengaturan awal" />}>
       <OnboardingGate searchParamsPromise={searchParams} />
     </Suspense>
   );
