@@ -741,6 +741,13 @@ const TimePicker = React.forwardRef<HTMLButtonElement, PickerCommonProps>(
 );
 TimePicker.displayName = "TimePicker";
 
+/**
+ * Tanggal + jam sebagai dua field terpisah berdampingan (pola referensi
+ * pemilik proyek): field tanggal membuka kalender, field jam membuka
+ * kolom jam/menit. Di mobile popup gabungan sebelumnya membuat bagian
+ * jam terpotong di bawah kalender; dua popup terpisah selalu muat.
+ * Nilai tetap satu string "yyyy-MM-ddTHH:mm" seperti sebelumnya.
+ */
 const DateTimePicker = React.forwardRef<
   HTMLButtonElement,
   PickerCommonProps
@@ -753,7 +760,6 @@ const DateTimePicker = React.forwardRef<
       onValueChange,
       onBlur,
       disabled,
-      placeholder = "Pilih tanggal dan jam",
       className,
       wrapperClassName,
       "aria-label": ariaLabel,
@@ -763,132 +769,60 @@ const DateTimePicker = React.forwardRef<
     ref,
   ) => {
     const pickerId = usePickerId(id);
-    const [open, setOpen] = React.useState(false);
     const parsed = parseDateTimeValue(value);
-    const draftDate = parsed?.date ?? todayDateValue();
-    const draftTime = parsed?.time ?? "09:00";
-    const anchor = parseDateValue(draftDate);
-    const [view, setView] = React.useState({
-      year: anchor?.year ?? 2026,
-      month: anchor?.month ?? 1,
-    });
-
-    function handleOpenChange(nextOpen: boolean) {
-      if (nextOpen) {
-        const nextAnchor = parseDateValue(
-          parseDateTimeValue(value)?.date ?? todayDateValue(),
-        );
-        if (nextAnchor) {
-          setView({ year: nextAnchor.year, month: nextAnchor.month });
-        }
-      }
-      setOpen(nextOpen);
-    }
-
-    const label = parsed
-      ? `${formatDateLabel(parsed.date)} · ${formatTimeLabel(parsed.time)}`
-      : "";
+    const dateValue = parsed?.date ?? todayDateValue();
+    const timeValue = parsed?.time ?? "09:00";
 
     return (
       <div className={cn("relative w-full", wrapperClassName)}>
         {name ? (
           <input type="hidden" name={name} value={value ?? ""} readOnly />
         ) : null}
-        <Popover.Root open={open} onOpenChange={handleOpenChange}>
-          <PickerTrigger
-            id={pickerId}
-            disabled={disabled}
-            onBlur={onBlur}
-            ariaLabel={ariaLabel}
-            ariaInvalid={ariaInvalid}
-            ariaDescribedBy={ariaDescribedBy}
-            className={className}
-            icon="calendar_month"
-            label={label}
-            placeholder={placeholder}
-            triggerRef={ref}
-          />
-          <Popover.Portal>
-            <Popover.Positioner
-              side="bottom"
-              align="start"
-              sideOffset={4}
-              collisionPadding={8}
-              className="z-[60] outline-none"
+        <div className="grid grid-cols-[minmax(0,1fr)_118px] items-start gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span
+              aria-hidden="true"
+              className="text-[12px] leading-4 font-medium text-muted"
             >
-              <Popover.Popup
-                data-slot="date-time-picker-popup"
-                aria-label="Pilih tanggal dan jam"
-                className={cn(
-                  popupClassName,
-                  "max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] overflow-y-auto",
-                )}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-stretch">
-                  <CalendarGrid
-                    idPrefix={pickerId}
-                    selectedValue={draftDate}
-                    viewYear={view.year}
-                    viewMonth={view.month}
-                    onViewChange={(year, month) => setView({ year, month })}
-                    onSelect={(nextDate) =>
-                      onValueChange?.(joinDateTimeValue(nextDate, draftTime))
-                    }
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="h-px bg-border sm:h-auto sm:w-px"
-                  />
-                  <div className="flex flex-col">
-                    <div className="flex items-center justify-between px-4 pt-3 pb-1 sm:pt-4">
-                      <span className="text-[12px] leading-4 font-medium text-muted">
-                        Jam
-                      </span>
-                      <span className="text-[12px] leading-4 font-medium text-muted">
-                        Menit
-                      </span>
-                    </div>
-                    {open ? (
-                      <TimeColumns
-                        idPrefix={pickerId}
-                        value={draftTime}
-                        onSelect={(nextTime) =>
-                          onValueChange?.(
-                            joinDateTimeValue(draftDate, nextTime),
-                          )
-                        }
-                        className="h-[200px] sm:h-auto sm:flex-1"
-                      />
-                    ) : null}
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onValueChange?.(
-                        joinDateTimeValue(todayDateValue(), draftTime),
-                      )
-                    }
-                    className="min-h-9 cursor-pointer rounded-control px-2 text-[14px] leading-[22px] font-medium text-primary transition-colors outline-none hover:bg-tint focus-visible:ring-2 focus-visible:ring-primary/30"
-                  >
-                    Hari ini
-                  </button>
-                  <span className="min-w-0 truncate text-[12px] leading-4 text-muted">
-                    {label || placeholder}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setOpen(false)}
-                    className="min-h-9 shrink-0 cursor-pointer rounded-control bg-primary px-3 text-[14px] leading-[22px] font-medium text-primary-foreground transition-colors outline-none hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary/30"
-                  >
-                    Selesai
-                  </button>
-                </div>
-              </Popover.Popup>
-            </Popover.Positioner>
-          </Popover.Portal>
-        </Popover.Root>
+              Tanggal
+            </span>
+            <DatePicker
+              id={pickerId}
+              ref={ref}
+              value={dateValue}
+              onValueChange={(nextDate) =>
+                onValueChange?.(joinDateTimeValue(nextDate, timeValue))
+              }
+              onBlur={onBlur}
+              disabled={disabled}
+              className={className}
+              aria-label={ariaLabel ? `${ariaLabel}, tanggal` : "Tanggal"}
+              aria-invalid={ariaInvalid}
+              aria-describedby={ariaDescribedBy}
+            />
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span
+              aria-hidden="true"
+              className="text-[12px] leading-4 font-medium text-muted"
+            >
+              Jam
+            </span>
+            <TimePicker
+              id={`${pickerId}-time`}
+              value={timeValue}
+              onValueChange={(nextTime) =>
+                onValueChange?.(joinDateTimeValue(dateValue, nextTime))
+              }
+              onBlur={onBlur}
+              disabled={disabled}
+              className={className}
+              aria-label={ariaLabel ? `${ariaLabel}, jam` : "Jam"}
+              aria-invalid={ariaInvalid}
+              aria-describedby={ariaDescribedBy}
+            />
+          </div>
+        </div>
       </div>
     );
   },
