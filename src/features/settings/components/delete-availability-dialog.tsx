@@ -115,6 +115,8 @@ export function DeleteAvailabilityDialog({
             variant="destructive"
             onClick={handleConfirmDelete}
             disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingLabel="Menghapus..."
           >
             {isSubmitting ? "Menghapus..." : "Ya, Hapus"}
           </Button>

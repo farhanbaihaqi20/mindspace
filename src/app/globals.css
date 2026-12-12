@@ -3,6 +3,7 @@
 @import "shadcn/tailwind.css";
 
 :root {
+  color-scheme: light;
   /* MindSpace Core Tokens (docs/DESIGN.md) */
   --ms-background: #f5f3ec;
   --ms-surface: #fffdf8;
@@ -133,4 +134,42 @@
   direction: ltr;
   -webkit-font-smoothing: antialiased;
   user-select: none;
+}
+
+/* Spinner loading (frame Figma 332:2): rotate 360deg, 0.8s, linear, infinite. */
+@keyframes ms-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ms-spinner {
+  animation: ms-spin 0.8s linear infinite;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Daftar opsi dropdown native mengikuti color palette (token DESIGN.md).
+   Browser membatasi styling popup native; ini menyamakan yang bisa diatur. */
+select {
+  color-scheme: light;
+}
+
+select option {
+  background-color: var(--ms-surface);
+  color: var(--ms-ink);
+}
+
+select option:checked {
+  background-color: var(--ms-tint);
+  color: var(--ms-ink);
+}
+
+select option:disabled {
+  color: var(--ms-muted);
 }

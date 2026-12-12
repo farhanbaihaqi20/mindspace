@@ -2,6 +2,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { MaterialIcon } from "@/components/ui/material-icon";
+import { BackButton } from "@/components/ui/back-button";
 
 type AuthShellProps = {
   children: React.ReactNode;
@@ -26,7 +27,9 @@ export function AuthShell({
     <div className="flex min-h-screen w-full flex-col justify-between bg-background px-4 py-4 lg:px-8 lg:py-8">
       {/* Desktop Header */}
       <header className="mx-auto hidden h-11 w-full max-w-[1024px] items-center justify-between gap-4 lg:flex">
-        <Link href="/" className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
+          <BackButton fallbackHref={mobileBackHref} />
+          <Link href="/" className="flex items-center gap-2">
           <div className="relative size-9 shrink-0 overflow-hidden rounded-full border border-border bg-tint/40">
             <Image
               src="/assets/mori/mori-wave.png"
@@ -37,10 +40,11 @@ export function AuthShell({
               priority
             />
           </div>
-          <span className="text-[16px] leading-6 font-semibold text-ink">
-            MindSpace
-          </span>
-        </Link>
+            <span className="text-[16px] leading-6 font-semibold text-ink">
+              MindSpace
+            </span>
+          </Link>
+        </div>
         <Link
           href={switchHref}
           className="text-[14px] leading-5 font-medium text-primary hover:underline"

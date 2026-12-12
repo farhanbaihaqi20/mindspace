@@ -3,6 +3,9 @@
 import * as React from "react";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { Select } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { FocusDailyChart } from "@/features/insights/components/focus-daily-chart";
@@ -287,6 +290,7 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
 
   return (
     <div className="flex w-full flex-col gap-5 lg:gap-6">
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       {/* Title Row (Desktop 48:59) + Period Selector (Desktop select / Mobile 44px button + bottom sheet) */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
         <div className="hidden lg:flex lg:flex-col">
@@ -314,12 +318,18 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
             onClick={() => setIsMobilePeriodSheetOpen(true)}
             className="flex h-[44px] min-h-[44px] w-full items-center justify-between gap-2 rounded-control border border-border bg-surface pr-3 pl-4 text-left text-[14px] leading-5 font-medium text-ink transition-colors hover:bg-tint/30 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none disabled:opacity-60"
           >
-            <span className="truncate">{activePeriodDisplayLabel}</span>
-            <MaterialIcon
-              name="expand_more"
+            <span className="truncate">
+              {isLoadingArea ? "Memuat..." : activePeriodDisplayLabel}
+            </span>
+            {isLoadingArea ? (
+              <Spinner size={20} />
+            ) : (
+              <MaterialIcon
+                name="expand_more"
               size={20}
-              className="shrink-0 text-muted"
-            />
+                className="shrink-0 text-muted"
+              />
+            )}
           </button>
         </div>
 
@@ -328,7 +338,7 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
           <label htmlFor="insight-period-select" className="sr-only">
             Pilih periode laporan ({activeTimezone})
           </label>
-          <select
+          <Select
             id="insight-period-select"
             aria-label="Pilih periode laporan"
             value={selectedWeekOffset}
@@ -339,7 +349,7 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
                 void handlePeriodChange(parsed);
               }
             }}
-            className="h-[44px] min-h-[44px] w-full appearance-none rounded-control border-[1.5px] border-primary/75 bg-surface pr-10 pl-4 text-[14px] leading-5 font-medium text-ink transition-colors outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 disabled:opacity-60"
+            className="font-medium"
           >
             {periodOptions.map((option) => (
               <option key={option.weekOffset} value={option.weekOffset}>
@@ -348,12 +358,7 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
                   : option.desktopLabel}
               </option>
             ))}
-          </select>
-          <MaterialIcon
-            name="arrow_drop_down"
-            size={20}
-            className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
-          />
+          </Select>
           <span className="sr-only" data-slot="insight-period-meta">
             {activePeriod.rangeLabel} · {activeTimezone} · {mobileSelectSuffix}
           </span>
@@ -381,9 +386,15 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
         <div
           role="status"
           aria-label="Memuat laporan periode terpilih"
-          className="flex w-full animate-pulse flex-col gap-4 lg:gap-6"
+          className="flex w-full flex-col gap-4 lg:gap-6"
         >
-          <div className="h-[116px] rounded-card border border-border bg-tint p-4 lg:p-6" />
+          <div className="flex items-center justify-center gap-3 py-2">
+            <Spinner size={40} />
+            <span className="text-[14px] leading-5 font-medium text-ink">
+              Memuat...
+            </span>
+          </div>
+          <div className="h-[116px] animate-pulse rounded-card border border-border bg-tint p-4 lg:p-6" />
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-3 lg:gap-6">
             <div className="hidden h-[128px] rounded-card border border-border bg-surface p-6 lg:block" />
             <div className="h-[92px] rounded-card border border-border bg-surface p-4 lg:h-[128px] lg:p-6" />

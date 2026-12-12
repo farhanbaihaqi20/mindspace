@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -186,18 +187,19 @@ export function EditDraftDialog({
         <form
           onSubmit={form.handleSubmit(onSubmit)}
           className="mt-5 flex flex-col gap-4"
+          aria-busy={form.formState.isSubmitting}
         >
+          <fieldset disabled={form.formState.isSubmitting} className="contents">
           <Field
             label="Pilih Sesi Fokus"
             htmlFor="edit-draft-item"
             error={form.formState.errors.item_id?.message}
           >
-            <select
+            <Select
               id="edit-draft-item"
               value={watchedItemId}
               onChange={(event) => handleSelectItemChange(event.target.value)}
               disabled={form.formState.isSubmitting}
-              className="h-11 w-full rounded-control border border-border bg-surface px-4 text-[14px] text-ink outline-none transition-colors focus:border-[1.5px] focus:border-primary/75"
             >
               {focusItems.map((item) => {
                 const title = item.task_id
@@ -215,7 +217,7 @@ export function EditDraftDialog({
                   </option>
                 );
               })}
-            </select>
+            </Select>
           </Field>
 
           <div className="flex flex-col gap-2">
@@ -329,6 +331,8 @@ export function EditDraftDialog({
                 watchedOperation === "remove_item" ? "destructive" : "primary"
               }
               disabled={form.formState.isSubmitting}
+          loading={form.formState.isSubmitting}
+          loadingLabel="Menyimpan..."
             >
               {form.formState.isSubmitting
                 ? "Menyimpan..."
@@ -337,7 +341,8 @@ export function EditDraftDialog({
                   : "Simpan Versi Baru"}
             </Button>
           </div>
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </div>
   );

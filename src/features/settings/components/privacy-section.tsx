@@ -136,7 +136,9 @@ export function PrivacySection({ profile, onSaved }: PrivacySectionProps) {
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-5"
           noValidate
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <SectionHeading
             id="settings-section-privacy"
             icon="shield"
@@ -184,7 +186,8 @@ export function PrivacySection({ profile, onSaved }: PrivacySectionProps) {
             submitLabel="Simpan Persetujuan"
             buttonClassName="min-h-[44px]"
           />
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </section>
   );

@@ -106,6 +106,8 @@ export function RejectPlanDialog({
             variant="destructive"
             onClick={handleConfirmReject}
             disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingLabel="Menolak..."
           >
             {isSubmitting ? "Menolak..." : "Ya, Tolak Draft"}
           </Button>

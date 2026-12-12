@@ -1,5 +1,7 @@
+import * as React from "react";
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -32,18 +34,50 @@ const buttonVariants = cva(
   },
 );
 
+type ButtonProps = ButtonPrimitive.Props &
+  VariantProps<typeof buttonVariants> & {
+    /**
+     * Keadaan proses berjalan: spinner langsung tampil, tombol nonaktif
+     * (tidak bisa diklik ulang / double submit), dan aria-busy terpasang.
+     */
+    loading?: boolean;
+    /** Label selama loading, mis. "Menyimpan...". Bawaan: children tetap. */
+    loadingLabel?: React.ReactNode;
+  };
+
 function Button({
   className,
   variant = "primary",
   size = "default",
+  loading = false,
+  loadingLabel,
+  disabled,
+  children,
   ...props
-}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
+}: ButtonProps) {
+  const onFilledSurface =
+    variant === "primary" || variant === "default" || variant === "destructive";
+
   return (
     <ButtonPrimitive
       data-slot="button"
       className={cn(buttonVariants({ variant, size, className }))}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...props}
-    />
+    >
+      {loading ? (
+        <>
+          <Spinner
+            size={20}
+            tone={onFilledSurface ? "onPrimary" : "primary"}
+          />
+          <span role="status">{loadingLabel ?? children}</span>
+        </>
+      ) : (
+        children
+      )}
+    </ButtonPrimitive>
   );
 }
 

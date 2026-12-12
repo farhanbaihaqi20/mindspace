@@ -103,6 +103,8 @@ export function ArchiveTaskDialog({
             variant="destructive"
             onClick={handleConfirmArchive}
             disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingLabel="Mengarsipkan..."
           >
             {isSubmitting ? "Mengarsipkan..." : "Ya, Arsipkan"}
           </Button>

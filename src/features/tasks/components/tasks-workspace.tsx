@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { Select } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { ArchiveTaskDialog } from "@/features/tasks/components/archive-task-dialog";
@@ -164,6 +167,8 @@ export function TasksWorkspace({
   );
   const toastTimerRef = React.useRef<number | null>(null);
   const [transitionPending, setTransitionPending] = React.useState(false);
+  const [pendingTransitionAction, setPendingTransitionAction] =
+    React.useState<TaskTransitionAction | null>(null);
   const [archivedTasks, setArchivedTasks] = React.useState<TaskRow[] | null>(
     null,
   );
@@ -367,6 +372,7 @@ export function TasksWorkspace({
 
     setStatusError(null);
     setTransitionPending(true);
+    setPendingTransitionAction(action);
 
     try {
       const result = await transitionTaskStatusAction({
@@ -388,6 +394,7 @@ export function TasksWorkspace({
       setStatusError("Gagal memperbarui status tugas. Silakan coba lagi.");
     } finally {
       setTransitionPending(false);
+      setPendingTransitionAction(null);
     }
   }
 
@@ -426,6 +433,7 @@ export function TasksWorkspace({
 
   return (
     <div className="flex w-full flex-col gap-6 pb-20 lg:pb-0">
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-[24px] leading-8 font-semibold tracking-tight text-ink lg:text-[28px] lg:leading-9">
@@ -493,18 +501,19 @@ export function TasksWorkspace({
           >
             Urutkan:
           </label>
-          <select
+          <Select
             id="tasks-sort-select"
             value={sortBy}
             onChange={(event) => setSortBy(event.target.value as TaskSortValue)}
-            className="h-9 cursor-pointer rounded-badge border border-primary/40 bg-background px-3 text-[12px] leading-4 font-medium text-ink outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            wrapperClassName="w-auto"
+            className="h-9 rounded-badge border-primary/40 bg-background pr-8 pl-3 text-[12px] leading-4 font-medium"
           >
             {TASK_SORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       </Card>
 
@@ -515,6 +524,7 @@ export function TasksWorkspace({
             tone="surface"
             className="flex flex-col items-center justify-center gap-3 px-6 py-12 text-center"
           >
+            <Spinner size={40} />
             <p role="status" className="text-[14px] leading-[22px] text-muted">
               Memuat tugas terarsip...
             </p>
@@ -584,15 +594,13 @@ export function TasksWorkspace({
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={restoringTaskId === task.id}
+                    loading={restoringTaskId === task.id}
+                    loadingLabel="Memulihkan..."
+                    disabled={restoringTaskId !== null}
                     onClick={() => void handleRestoreTask(task)}
                   >
                     <MaterialIcon name="unarchive" size={18} />
-                    <span>
-                      {restoringTaskId === task.id
-                        ? "Memulihkan..."
-                        : "Pulihkan"}
-                    </span>
+                    <span>Pulihkan</span>
                   </Button>
                 </div>
               </div>
@@ -757,6 +765,7 @@ export function TasksWorkspace({
               timezone={profileTimezone}
               serverNowIso={serverNowIso}
               transitionPending={transitionPending}
+              pendingTransitionAction={pendingTransitionAction}
               onTransition={(action) =>
                 handleStatusTransition(selectedTask, action)
               }
@@ -856,6 +865,7 @@ type TaskDetailPanelProps = {
   timezone: string;
   serverNowIso: string;
   transitionPending: boolean;
+  pendingTransitionAction: TaskTransitionAction | null;
   onTransition: (action: TaskTransitionAction) => void;
   onEdit: () => void;
   onRequestArchive: () => void;
@@ -867,6 +877,7 @@ function TaskDetailPanel({
   timezone,
   serverNowIso,
   transitionPending,
+  pendingTransitionAction,
   onTransition,
   onEdit,
   onRequestArchive,
@@ -1009,7 +1020,7 @@ function TaskDetailPanel({
             disabled
             aria-current={task.status === "todo" ? "true" : undefined}
             className={cn(
-              "flex h-11 items-center justify-center rounded-control border px-3 text-[14px] font-medium transition-colors",
+              "flex h-11 items-center justify-center gap-2 rounded-control border px-3 text-[14px] font-medium transition-colors",
               task.status === "todo"
                 ? "border-primary bg-tint text-primary"
                 : "border-border bg-background/60 text-muted opacity-50",
@@ -1024,7 +1035,7 @@ function TaskDetailPanel({
             onClick={() => onTransition("start")}
             aria-current={task.status === "in_progress" ? "true" : undefined}
             className={cn(
-              "flex h-11 items-center justify-center rounded-control border px-3 text-[14px] font-medium transition-colors",
+              "flex h-11 items-center justify-center gap-2 rounded-control border px-3 text-[14px] font-medium transition-colors",
               task.status === "in_progress"
                 ? "border-primary bg-tint text-primary"
                 : canStart
@@ -1032,7 +1043,16 @@ function TaskDetailPanel({
                   : "border-border bg-background/60 text-muted opacity-50",
             )}
           >
-            {canStart ? "Mulai" : "Berjalan"}
+            {pendingTransitionAction === "start" ? (
+              <>
+                <Spinner size={18} />
+                <span role="status">Memproses...</span>
+              </>
+            ) : canStart ? (
+              "Mulai"
+            ) : (
+              "Berjalan"
+            )}
           </button>
 
           <button
@@ -1041,7 +1061,7 @@ function TaskDetailPanel({
             onClick={() => onTransition("complete")}
             aria-current={task.status === "completed" ? "true" : undefined}
             className={cn(
-              "flex h-11 items-center justify-center rounded-control border px-3 text-[14px] font-medium transition-colors",
+              "flex h-11 items-center justify-center gap-2 rounded-control border px-3 text-[14px] font-medium transition-colors",
               task.status === "completed"
                 ? "border-primary bg-tint text-primary"
                 : canComplete
@@ -1049,7 +1069,14 @@ function TaskDetailPanel({
                   : "border-border bg-background/60 text-muted opacity-50",
             )}
           >
-            Selesai
+            {pendingTransitionAction === "complete" ? (
+              <>
+                <Spinner size={18} />
+                <span role="status">Memproses...</span>
+              </>
+            ) : (
+              "Selesai"
+            )}
           </button>
 
           <button
@@ -1058,7 +1085,7 @@ function TaskDetailPanel({
             onClick={() => onTransition("cancel")}
             aria-current={task.status === "cancelled" ? "true" : undefined}
             className={cn(
-              "flex h-11 items-center justify-center rounded-control border px-3 text-[14px] font-medium transition-colors",
+              "flex h-11 items-center justify-center gap-2 rounded-control border px-3 text-[14px] font-medium transition-colors",
               task.status === "cancelled"
                 ? "border-danger/60 bg-danger/10 text-danger"
                 : canCancel
@@ -1066,13 +1093,23 @@ function TaskDetailPanel({
                   : "border-border bg-background/60 text-muted opacity-50",
             )}
           >
-            {task.status === "cancelled" ? "Batal" : "Batalkan"}
+            {pendingTransitionAction === "cancel" ? (
+              <>
+                <Spinner size={18} />
+                <span role="status">Memproses...</span>
+              </>
+            ) : task.status === "cancelled" ? (
+              "Batal"
+            ) : (
+              "Batalkan"
+            )}
           </button>
         </div>
 
         {isTerminal ? (
-          <p className="text-[12px] leading-4 text-muted">
-            Status selesai atau dibatalkan bersifat final.
+          <p id="edit-task-disabled-note" className="text-[12px] leading-4 text-muted">
+            Status selesai atau dibatalkan bersifat final, jadi tugas tidak
+            dapat diedit lagi.
           </p>
         ) : null}
       </div>
@@ -1090,7 +1127,13 @@ function TaskDetailPanel({
           type="button"
           variant="primary"
           onClick={onEdit}
-          disabled={transitionPending}
+          disabled={transitionPending || isTerminal}
+          aria-describedby={isTerminal ? "edit-task-disabled-note" : undefined}
+          title={
+            task.status === "completed"
+              ? "Tugas yang sudah selesai tidak dapat diedit"
+              : undefined
+          }
         >
           Edit Tugas
         </Button>

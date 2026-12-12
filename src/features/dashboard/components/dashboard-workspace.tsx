@@ -105,6 +105,8 @@ function WidgetInlineError({
         onClick={onRetry}
         disabled={retrying}
         className="min-h-[44px] w-full shrink-0 sm:w-auto"
+          loading={retrying}
+          loadingLabel="Memuat..."
       >
         {retrying ? "Memuat..." : "Coba Lagi"}
       </Button>

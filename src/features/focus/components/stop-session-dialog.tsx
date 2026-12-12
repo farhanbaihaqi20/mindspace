@@ -144,6 +144,8 @@ export function StopSessionDialog({
             variant="destructive"
             onClick={() => void handleConfirmStop()}
             disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingLabel="Menyimpan..."
           >
             {isSubmitting
               ? "Menyimpan..."

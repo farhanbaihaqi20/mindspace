@@ -114,6 +114,8 @@ export function DeleteDigitalLogDialog({
             onClick={handleConfirmDelete}
             disabled={isSubmitting}
             className="min-h-[44px]"
+          loading={isSubmitting}
+          loadingLabel="Menghapus..."
           >
             {isSubmitting ? "Menghapus..." : "Ya, Hapus"}
           </Button>

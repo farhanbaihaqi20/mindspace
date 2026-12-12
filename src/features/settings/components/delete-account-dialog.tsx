@@ -137,7 +137,9 @@ export function DeleteAccountDialog({
           onSubmit={form.handleSubmit(onSubmit)}
           className="mt-4 flex flex-col gap-4"
           noValidate
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <Field
             label={`Ketik alamat email akunmu (${userEmail}) untuk mengonfirmasi`}
             htmlFor="delete-account-confirm-email"
@@ -196,11 +198,14 @@ export function DeleteAccountDialog({
               variant="destructive"
               disabled={!isEmailMatched || isSubmitting}
               className="min-h-[44px] w-full sm:w-auto"
+          loading={isSubmitting}
+          loadingLabel="Menghapus Akun..."
             >
               {isSubmitting ? "Menghapus Akun..." : "Hapus Akun Permanen"}
             </Button>
           </div>
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </div>
   );

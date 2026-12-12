@@ -4,6 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -28,9 +29,6 @@ type TaskFormDialogProps = {
   onClose: () => void;
   onSuccess: (savedTask: TaskRow, message: string) => void;
 };
-
-const SELECT_CLASS_NAME =
-  "h-11 w-full cursor-pointer rounded-control border border-border bg-surface px-3.5 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
 export function TaskFormDialog({
   mode,
@@ -235,7 +233,9 @@ export function TaskFormDialog({
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
           noValidate
+          aria-busy={form.formState.isSubmitting}
         >
+          <fieldset disabled={form.formState.isSubmitting} className="contents">
           <Field
             label="Judul Tugas"
             htmlFor="task-title"
@@ -303,10 +303,9 @@ export function TaskFormDialog({
               htmlFor="task-category"
               error={form.formState.errors.category?.message}
             >
-              <select
+              <Select
                 id="task-category"
                 aria-invalid={Boolean(form.formState.errors.category)}
-                className={SELECT_CLASS_NAME}
                 {...form.register("category")}
               >
                 {TASK_CATEGORY_OPTIONS.map((option) => (
@@ -314,7 +313,7 @@ export function TaskFormDialog({
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
 
             <Field
@@ -322,10 +321,9 @@ export function TaskFormDialog({
               htmlFor="task-difficulty"
               error={form.formState.errors.difficulty?.message}
             >
-              <select
+              <Select
                 id="task-difficulty"
                 aria-invalid={Boolean(form.formState.errors.difficulty)}
-                className={SELECT_CLASS_NAME}
                 {...form.register("difficulty")}
               >
                 {TASK_DIFFICULTY_OPTIONS.map((option) => (
@@ -333,7 +331,7 @@ export function TaskFormDialog({
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
 
             <Field
@@ -341,10 +339,9 @@ export function TaskFormDialog({
               htmlFor="task-priority"
               error={form.formState.errors.priority?.message}
             >
-              <select
+              <Select
                 id="task-priority"
                 aria-invalid={Boolean(form.formState.errors.priority)}
-                className={SELECT_CLASS_NAME}
                 {...form.register("priority")}
               >
                 {TASK_PRIORITY_OPTIONS.map((option) => (
@@ -352,7 +349,7 @@ export function TaskFormDialog({
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           </div>
 
@@ -368,6 +365,8 @@ export function TaskFormDialog({
             <Button
               type="submit"
               disabled={form.formState.isSubmitting}
+          loading={form.formState.isSubmitting}
+          loadingLabel="Menyimpan..."
             >
               {form.formState.isSubmitting
                 ? "Menyimpan..."
@@ -376,7 +375,8 @@ export function TaskFormDialog({
                   : "Simpan Tugas"}
             </Button>
           </div>
-        </form>
+            </fieldset>
+          </form>
       </Card>
 
       {discardConfirmOpen ? (

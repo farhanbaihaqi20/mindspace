@@ -130,6 +130,8 @@ export function AcceptPlanDialog({
             variant="primary"
             onClick={handleConfirmAccept}
             disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingLabel="Menerima..."
           >
             {isSubmitting ? "Menerima..." : "Ya, Terima Rencana"}
           </Button>

@@ -2,9 +2,10 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { RefreshButton } from "@/components/ui/refresh-button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { ResourceDetailDialog } from "@/features/resources/components/resource-detail-dialog";
@@ -107,7 +108,6 @@ export function ResourcesWorkspace({
 }: {
   initialData: ResourcesPageData;
 }) {
-  const router = useRouter();
   const { timezone, resources } = initialData;
   const [filter, setFilter] = React.useState<CategoryFilter>("all");
   const [showAll, setShowAll] = React.useState(false);
@@ -136,6 +136,7 @@ export function ResourcesWorkspace({
 
   return (
     <div className="flex w-full flex-col gap-4 lg:gap-6">
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       {/* Hero desktop mengikuti frame 7:1071; mobile frame 7:1278 tanpa hero. */}
       <div className="hidden items-center gap-4 lg:flex">
         <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-tint">
@@ -196,14 +197,7 @@ export function ResourcesWorkspace({
           <p className="text-[14px] leading-[22px] text-muted">
             Katalog resource tidak dapat dimuat saat ini. Silakan coba lagi.
           </p>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => router.refresh()}
-            className="min-h-[44px]"
-          >
-            Coba Lagi
-          </Button>
+          <RefreshButton className="min-h-[44px]" />
         </Card>
       ) : displayedResources.length === 0 ? (
         <Card className="flex flex-col items-start gap-2 p-6">

@@ -60,7 +60,8 @@ export function SessionHistoryCard({
           variant="outline"
           size="sm"
           onClick={onRefresh}
-          disabled={isLoading}
+          loading={isLoading}
+          loadingLabel="Memuat..."
           aria-label="Muat ulang riwayat sesi"
           className="min-h-[44px] lg:min-h-0"
         >

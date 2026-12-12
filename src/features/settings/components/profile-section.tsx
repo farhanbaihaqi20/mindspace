@@ -4,6 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { updateProfileAction } from "@/lib/profile/actions";
@@ -22,9 +23,6 @@ import {
   type ProfileSectionInput,
 } from "@/features/settings/components/settings-section-schemas";
 import type { ProfileRow } from "@/types/database";
-
-const SELECT_CLASS_NAME =
-  "h-11 w-full cursor-pointer rounded-control border border-border bg-surface px-3.5 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
 type ProfileSectionProps = {
   profile: ProfileRow;
@@ -112,7 +110,9 @@ export function ProfileSection({
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-5"
           noValidate
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <SectionHeading
             id="settings-section-profile"
             icon="person"
@@ -142,11 +142,10 @@ export function ProfileSection({
               htmlFor="settings-timezone"
               error={form.formState.errors.timezone?.message}
             >
-              <select
+              <Select
                 id="settings-timezone"
                 aria-invalid={Boolean(form.formState.errors.timezone)}
                 disabled={isSubmitting}
-                className={SELECT_CLASS_NAME}
                 {...form.register("timezone")}
               >
                 {timezoneOptions.map((option) => (
@@ -154,7 +153,7 @@ export function ProfileSection({
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
           </div>
 
@@ -163,7 +162,8 @@ export function ProfileSection({
             isSubmitting={isSubmitting}
             submitLabel="Simpan Profil"
           />
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </section>
   );

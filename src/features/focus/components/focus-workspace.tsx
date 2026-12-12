@@ -7,6 +7,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -659,6 +661,8 @@ export function FocusWorkspace({
               disabled={isMutating}
               onClick={() => void handlePause()}
               className="h-[48px] w-full"
+          loading={isMutating}
+          loadingLabel="Memproses..."
             >
               {isMutating ? "Memproses..." : "Jeda"}
             </Button>
@@ -687,6 +691,8 @@ export function FocusWorkspace({
               disabled={isMutating}
               onClick={() => void handlePause()}
               className="min-w-[136px]"
+          loading={isMutating}
+          loadingLabel="Memproses..."
             >
               {isMutating ? "Memproses..." : "Jeda"}
             </Button>
@@ -716,6 +722,8 @@ export function FocusWorkspace({
             disabled={isMutating}
             onClick={() => void handleResume()}
             className="h-[48px] w-full"
+          loading={isMutating}
+          loadingLabel="Memproses..."
           >
             {isMutating ? "Memproses..." : "Lanjutkan"}
           </Button>
@@ -744,6 +752,8 @@ export function FocusWorkspace({
             disabled={isMutating}
             onClick={() => void handleResume()}
             className="min-w-[136px]"
+          loading={isMutating}
+          loadingLabel="Memproses..."
           >
             {isMutating ? "Memproses..." : "Lanjutkan"}
           </Button>
@@ -770,6 +780,8 @@ export function FocusWorkspace({
                   void handleStartBreakFromCompleted(completedSession)
                 }
                 className={isMobile ? "h-[48px] w-full" : undefined}
+          loading={isMutating}
+          loadingLabel="Memulai..."
               >
                 <MaterialIcon name="self_improvement" size={18} />
                 <span>
@@ -787,6 +799,8 @@ export function FocusWorkspace({
                   disabled={isCompletingTask || isMutating}
                   onClick={() => void handleCompleteLinkedTask()}
                   className={isMobile ? "h-[48px] w-full" : undefined}
+          loading={isCompletingTask}
+          loadingLabel="Menyimpan..."
                 >
                   <MaterialIcon name="check_circle" size={18} />
                   <span>
@@ -843,6 +857,8 @@ export function FocusWorkspace({
         size="mobilePrimary"
         disabled={isMutating}
         className={isMobile ? "h-[48px] w-full" : "min-w-[180px]"}
+          loading={isMutating}
+          loadingLabel="Memulai..."
       >
         <MaterialIcon name="play_arrow" size={20} />
         <span>
@@ -859,6 +875,7 @@ export function FocusWorkspace({
   return (
     <div className="flex w-full flex-col gap-6">
       {/* Header & Phase Switcher */}
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-col gap-1">
           <h1 className="text-[28px] leading-9 font-semibold text-ink">
@@ -1128,14 +1145,16 @@ export function FocusWorkspace({
                   () => setIsMobileSettingsOpen(true),
                 )}
                 className="flex flex-col gap-4"
+                aria-busy={isMutating}
               >
+              <fieldset disabled={isMutating} className="contents">
               <Field label="Pilih Tugas / Mode" htmlFor="focus-task-select">
                 <Controller
                   control={setupForm.control}
                   name="taskId"
                   render={({ field }) => (
                     <div className="relative">
-                      <select
+                      <Select
                         id="focus-task-select"
                         disabled={isSessionActive || isMutating}
                         value={field.value}
@@ -1149,7 +1168,6 @@ export function FocusWorkspace({
                             setPlanItemContext(null);
                           }
                         }}
-                        className="h-11 w-full appearance-none rounded-control border border-border bg-surface pr-10 pl-3 text-[14px] leading-5 text-ink transition-colors outline-none focus:border-[1.5px] focus:border-primary/75 disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         <option value="">Sesi Fokus Umum (tanpa tugas)</option>
                         {data.activeTasks.map((task) => (
@@ -1157,12 +1175,7 @@ export function FocusWorkspace({
                             {task.title}
                           </option>
                         ))}
-                      </select>
-                      <MaterialIcon
-                        name="expand_more"
-                        size={20}
-                        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
-                      />
+                      </Select>
                     </div>
                   )}
                 />
@@ -1287,7 +1300,8 @@ export function FocusWorkspace({
                   />
                 </div>
               </Field>
-            </form>
+            </fieldset>
+          </form>
             </div>
           </Card>
 

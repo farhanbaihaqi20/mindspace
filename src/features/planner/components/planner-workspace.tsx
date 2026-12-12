@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import { addDays, format } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
@@ -248,6 +250,7 @@ export function PlannerWorkspace({
 
   return (
     <div className="flex w-full flex-col gap-5 pb-24 lg:gap-6 lg:pb-0">
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       {/* Header row (no duplicate status badge next to title) */}
       <div className="flex flex-col gap-1">
         <h1 className="text-[24px] leading-8 font-semibold text-ink lg:text-[28px] lg:leading-9">
@@ -287,11 +290,11 @@ export function PlannerWorkspace({
             disabled={isLoadingDate || isGenerating}
             className="size-11 lg:hidden"
           >
-            <MaterialIcon
-              name="refresh"
-              size={20}
-              className={isLoadingDate ? "animate-spin" : undefined}
-            />
+            {isLoadingDate ? (
+              <Spinner size={20} />
+              ) : (
+              <MaterialIcon name="refresh" size={20} />
+              )}
           </Button>
         </div>
 
@@ -334,11 +337,11 @@ export function PlannerWorkspace({
             disabled={isLoadingDate || isGenerating}
             className="hidden size-9 lg:inline-flex"
           >
-            <MaterialIcon
-              name="refresh"
-              size={18}
-              className={isLoadingDate ? "animate-spin" : undefined}
-            />
+            {isLoadingDate ? (
+              <Spinner size={18} />
+              ) : (
+              <MaterialIcon name="refresh" size={18} />
+              )}
           </Button>
         </div>
       </div>
@@ -364,7 +367,8 @@ export function PlannerWorkspace({
                 variant="secondary"
                 size="sm"
                 onClick={() => void loadDate(data.planDate)}
-                disabled={isLoadingDate}
+                loading={isLoadingDate}
+                loadingLabel="Memuat..."
                 className="min-h-[44px] lg:min-h-0"
               >
                 Coba Lagi
@@ -645,6 +649,8 @@ export function PlannerWorkspace({
                         onClick={() => void handleGeneratePlan()}
                         disabled={isGenerating || isLoadingDate}
                         className="min-h-[44px]"
+          loading={isGenerating}
+          loadingLabel="Menyusun Rencana..."
                       >
                         {isGenerating ? "Menyusun Rencana..." : "Generate Plan"}
                       </Button>
@@ -708,6 +714,8 @@ export function PlannerWorkspace({
                   className="min-h-[44px] w-full"
                   onClick={() => void handleGeneratePlan()}
                   disabled={generateDisabled}
+                  loading={isGenerating}
+                  loadingLabel="Menyusun Rencana..."
                 >
                   {generateButtonLabel}
                 </Button>
@@ -868,6 +876,8 @@ export function PlannerWorkspace({
                   className="min-h-[44px] w-full"
                   onClick={() => void handleGeneratePlan()}
                   disabled={generateDisabled}
+                  loading={isGenerating}
+                  loadingLabel="Menyusun Rencana..."
                 >
                   {generateButtonLabel}
                 </Button>
@@ -907,6 +917,8 @@ export function PlannerWorkspace({
           onClick={() => void handleGeneratePlan()}
           disabled={generateDisabled}
           className="min-h-[44px] shrink-0"
+          loading={isGenerating}
+          loadingLabel="Menyusun..."
         >
           {isGenerating
             ? "Menyusun..."

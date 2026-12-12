@@ -140,7 +140,9 @@ export function LoginForm({
           noValidate
           onSubmit={handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <Field label="Email" htmlFor="email" error={errors.email?.message}>
             <Input
               id="email"
@@ -189,10 +191,13 @@ export function LoginForm({
             variant="primary"
             disabled={isSubmitting}
             className="w-full"
+          loading={isSubmitting}
+          loadingLabel="Memproses..."
           >
             {isSubmitting ? "Memproses..." : "Masuk ke MindSpace"}
           </Button>
-        </form>
+            </fieldset>
+          </form>
 
         {/* Desktop Card Footer */}
         <div className="hidden flex-col gap-2 pt-2 lg:flex">

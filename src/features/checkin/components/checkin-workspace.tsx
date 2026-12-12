@@ -8,6 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { MaterialIcon } from "@/components/ui/material-icon";
@@ -414,6 +416,7 @@ export function CheckinWorkspace({
   return (
     <div className="flex w-full flex-col gap-6">
       {/* Page Header */}
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-4">
           <div className="relative size-14 shrink-0 overflow-hidden rounded-full border border-border bg-surface lg:size-16">
@@ -471,7 +474,8 @@ export function CheckinWorkspace({
             variant="outline"
             size="sm"
             onClick={() => void handleRefetchCheckin()}
-            disabled={refetchPending}
+            loading={refetchPending}
+            loadingLabel="Memuat..."
           >
             Coba Lagi
           </Button>
@@ -517,7 +521,9 @@ export function CheckinWorkspace({
                 onSubmit={handleProceedToReview}
                 noValidate
                 className="flex flex-col gap-6"
+                aria-busy={isSubmitting}
               >
+                <fieldset disabled={isSubmitting} className="contents">
                 <Controller
                   control={form.control}
                   name="mood"
@@ -660,7 +666,8 @@ export function CheckinWorkspace({
                     <MaterialIcon name="arrow_forward" size={18} />
                   </Button>
                 </div>
-              </form>
+            </fieldset>
+          </form>
             </Card>
           ) : null}
 
@@ -769,6 +776,8 @@ export function CheckinWorkspace({
                   onClick={() => void handleConfirmSave()}
                   disabled={isSubmitting}
                   className="w-full sm:w-auto"
+          loading={isSubmitting}
+          loadingLabel="Menyimpan..."
                 >
                   <MaterialIcon name="check" size={18} />
                   <span>
@@ -807,11 +816,11 @@ export function CheckinWorkspace({
                       title="Muat ulang data check-in"
                       className="size-8 shrink-0 p-0 text-muted hover:text-ink"
                     >
-                      <MaterialIcon
-                        name="refresh"
-                        size={18}
-                        className={refetchPending ? "animate-spin" : undefined}
-                      />
+                      {refetchPending ? (
+                        <Spinner size={18} />
+                      ) : (
+                        <MaterialIcon name="refresh" size={18} />
+                      )}
                     </Button>
                   </div>
                 </div>

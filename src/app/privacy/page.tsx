@@ -5,6 +5,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
+import { BackButton } from "@/components/ui/back-button";
 import {
   PRIVACY_ACCESS_RULES,
   PRIVACY_CONSENT_ITEMS,
@@ -115,6 +116,7 @@ export default function PrivacyPage() {
 
       <main className="mx-auto flex w-full max-w-[832px] flex-1 flex-col gap-6 px-4 py-8 lg:px-6 lg:py-12">
         <div className="flex flex-col items-start gap-3">
+          <BackButton fallbackHref="/" />
           <Pill variant="tint">Transparansi Data</Pill>
           <h1 className="text-[24px] leading-8 font-semibold text-ink lg:text-[28px] lg:leading-9">
             {PRIVACY_LINK_LABEL}

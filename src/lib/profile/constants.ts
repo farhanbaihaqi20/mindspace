@@ -94,11 +94,8 @@ export type OnboardingStep = 1 | 2 | 3;
 export function getPendingOnboardingStep(
   profile: ProfileRow | null,
 ): OnboardingStep {
-  if (
-    !profile ||
-    profile.consent_data_processing !== true ||
-    profile.consent_notifications !== true
-  ) {
+  // Persetujuan notifikasi opsional, jadi tidak menentukan langkah.
+  if (!profile || profile.consent_data_processing !== true) {
     return 1;
   }
 

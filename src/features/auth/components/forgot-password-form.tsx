@@ -111,7 +111,9 @@ export function ForgotPasswordForm() {
           noValidate
           onSubmit={handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <Field label="Email" htmlFor="email" error={errors.email?.message}>
             <Input
               id="email"
@@ -137,10 +139,13 @@ export function ForgotPasswordForm() {
             variant="primary"
             disabled={isSubmitting}
             className="w-full"
+          loading={isSubmitting}
+          loadingLabel="Mengirim..."
           >
             {isSubmitting ? "Mengirim..." : "Kirim Kode"}
           </Button>
-        </form>
+            </fieldset>
+          </form>
 
         {/* Desktop Card Footer */}
         <div className="hidden flex-col gap-2 pt-2 lg:flex">

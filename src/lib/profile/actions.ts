@@ -78,7 +78,7 @@ export async function saveOnboardingConsentAction(
     return {
       ok: false,
       code: "VALIDATION_ERROR",
-      message: "Setujui kedua persetujuan untuk melanjutkan.",
+      message: "Setujui pemrosesan data untuk melanjutkan.",
       fieldErrors: mapZodIssues(parsed.error.issues),
     };
   }
@@ -103,8 +103,10 @@ export async function saveOnboardingConsentAction(
     .update({
       consent_data_processing: true,
       consent_data_processing_at: nowIso,
-      consent_notifications: true,
-      consent_notifications_at: nowIso,
+      consent_notifications: parsed.data.consentNotifications,
+      consent_notifications_at: parsed.data.consentNotifications
+        ? nowIso
+        : null,
     })
     .eq("id", user.id)
     .select(PROFILE_SELECT_COLUMNS)
@@ -302,7 +304,6 @@ export async function completeOnboardingAction(): Promise<OnboardingRedirectResu
 
   if (
     profile.consent_data_processing !== true ||
-    profile.consent_notifications !== true ||
     !profile.timezone?.trim() ||
     !profile.focus_preference ||
     !profile.active_hours

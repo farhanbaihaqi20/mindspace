@@ -1,10 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { RefreshButton } from "@/components/ui/refresh-button";
+import { Select } from "@/components/ui/select";
 import { Card, CardTitle } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -29,9 +31,6 @@ import {
 } from "@/lib/digital-balance/schemas";
 import type { DigitalActivityLogRow } from "@/types/database";
 
-const SELECT_CLASS_NAME =
-  "h-[44px] w-full cursor-pointer appearance-none rounded-control border border-border bg-surface px-4 pr-10 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
-
 type SuccessToast = {
   id: number;
   message: string;
@@ -53,7 +52,6 @@ export function DigitalBalanceWorkspace({
 }: {
   initialData: DigitalBalancePageData;
 }) {
-  const router = useRouter();
   const { timezone, todayLocalDate } = initialData;
 
   const [todayLogs, setTodayLogs] = React.useState<
@@ -226,6 +224,7 @@ export function DigitalBalanceWorkspace({
 
   return (
     <div className="flex w-full flex-col gap-4 lg:gap-6">
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       <div className="hidden flex-col gap-1 lg:flex">
         <h1 className="text-[28px] leading-[36px] font-semibold text-ink">
           Digital Balance
@@ -254,8 +253,8 @@ export function DigitalBalanceWorkspace({
         {todaySummary !== null ? (
           <div className="grid grid-cols-2 gap-2 lg:hidden">
             {topCategories.map((category) => (
-              <Card key={category} className="p-4">
-                <p className="text-[12px] leading-4 font-medium text-muted">
+              <Card key={category} className="min-w-0 p-4">
+                <p className="text-[12px] leading-4 font-medium break-words text-muted">
                   {DIGITAL_CATEGORY_LABELS[category]}
                 </p>
                 <p className="mt-1 text-[22px] leading-[28px] font-semibold text-ink">
@@ -276,7 +275,9 @@ export function DigitalBalanceWorkspace({
             onSubmit={(event) => void form.handleSubmit(handleCreate)(event)}
             className="mt-4 flex flex-col gap-4"
             noValidate
+            aria-busy={form.formState.isSubmitting}
           >
+            <fieldset disabled={form.formState.isSubmitting} className="contents">
             <Field
               label="Tanggal"
               htmlFor="digital-local-date"
@@ -287,6 +288,7 @@ export function DigitalBalanceWorkspace({
                 id="digital-local-date"
                 type="date"
                 className="h-[44px]"
+                disabled={form.formState.isSubmitting}
                 {...form.register("localDate")}
               />
             </Field>
@@ -297,13 +299,13 @@ export function DigitalBalanceWorkspace({
               error={categoryError}
             >
               <div className="relative">
-                <select
+                <Select
                   id="digital-category"
+                  disabled={form.formState.isSubmitting}
                   aria-invalid={Boolean(categoryError)}
                   aria-describedby={
                     categoryError ? "digital-category-error" : undefined
                   }
-                  className={SELECT_CLASS_NAME}
                   {...form.register("category")}
                 >
                   {DIGITAL_CATEGORY_OPTIONS.map((option) => (
@@ -311,12 +313,7 @@ export function DigitalBalanceWorkspace({
                       {option.label}
                     </option>
                   ))}
-                </select>
-                <MaterialIcon
-                  name="expand_more"
-                  size={20}
-                  className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
-                />
+                </Select>
               </div>
             </Field>
 
@@ -334,6 +331,7 @@ export function DigitalBalanceWorkspace({
                 step={1}
                 placeholder="Contoh: 45"
                 className="h-[44px]"
+                disabled={form.formState.isSubmitting}
                 {...form.register("durationMinutesInput")}
               />
             </Field>
@@ -349,13 +347,13 @@ export function DigitalBalanceWorkspace({
 
             <Button
               type="submit"
-              disabled={form.formState.isSubmitting}
+              loading={form.formState.isSubmitting}
+              loadingLabel="Menyimpan..."
               className="min-h-[44px] w-full"
             >
-              {form.formState.isSubmitting
-                ? "Menyimpan..."
-                : "Simpan Catatan"}
+              Simpan Catatan
             </Button>
+            </fieldset>
           </form>
         </Card>
 
@@ -367,24 +365,17 @@ export function DigitalBalanceWorkspace({
                 <p role="alert" className="text-[14px] leading-[22px] text-danger">
                   Gagal memuat total kategori hari ini.
                 </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => router.refresh()}
-                  className="min-h-[44px]"
-                >
-                  Coba Lagi
-                </Button>
+                <RefreshButton className="min-h-[44px]" />
               </div>
             ) : (
               <>
-                <div className="mt-4 hidden grid-cols-5 gap-2 lg:grid">
+                <div className="mt-4 hidden grid-cols-2 gap-2 sm:grid-cols-3 lg:grid">
                   {DIGITAL_CATEGORY_VALUES.map((category) => (
                     <div
                       key={category}
-                      className="rounded-control border border-border bg-background px-3 py-3"
+                      className="min-w-0 rounded-control border border-border bg-background px-3 py-3"
                     >
-                      <p className="text-[12px] leading-4 font-medium text-muted">
+                      <p className="text-[12px] leading-4 font-medium break-words text-muted">
                         {DIGITAL_CATEGORY_LABELS[category]}
                       </p>
                       <p className="mt-1 text-[20px] leading-[26px] font-semibold text-ink">
@@ -399,10 +390,10 @@ export function DigitalBalanceWorkspace({
                       key={category}
                       className="flex min-h-[44px] items-center justify-between gap-3 py-2"
                     >
-                      <span className="text-[14px] leading-5 text-ink">
+                      <span className="min-w-0 text-[14px] leading-5 break-words text-ink">
                         {DIGITAL_CATEGORY_LABELS[category]}
                       </span>
-                      <span className="text-[16px] leading-6 font-semibold text-ink">
+                      <span className="shrink-0 text-[16px] leading-6 font-semibold text-ink">
                         {todaySummary.totalsByCategory[category]} mnt
                       </span>
                     </li>
@@ -419,14 +410,7 @@ export function DigitalBalanceWorkspace({
                 <p role="alert" className="text-[14px] leading-[22px] text-danger">
                   Gagal memuat riwayat catatan digital.
                 </p>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => router.refresh()}
-                  className="min-h-[44px]"
-                >
-                  Coba Lagi
-                </Button>
+                <RefreshButton className="min-h-[44px]" />
               </div>
             ) : historyLogs.length === 0 ? (
               <p className="mt-4 text-[14px] leading-[22px] text-muted">

@@ -284,7 +284,9 @@ export function AvailabilityFormDialog({
           onSubmit={form.handleSubmit(onSubmit)}
           className="mt-5 flex flex-col gap-4"
           noValidate
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           {submitError ? (
             <div
               role="alert"
@@ -413,7 +415,10 @@ export function AvailabilityFormDialog({
             >
               Batal
             </Button>
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
+            <Button type="submit" variant="primary" disabled={isSubmitting}
+          loading={isSubmitting}
+          loadingLabel="Menyimpan..."
+            >
               {isSubmitting
                 ? "Menyimpan..."
                 : mode === "edit"
@@ -421,7 +426,8 @@ export function AvailabilityFormDialog({
                   : "Simpan Blok"}
             </Button>
           </div>
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </div>
   );

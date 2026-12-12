@@ -105,7 +105,9 @@ export function RegisterForm() {
           noValidate
           onSubmit={handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <Field
             label="Nama Panggilan"
             htmlFor="displayName"
@@ -233,10 +235,13 @@ export function RegisterForm() {
             variant="primary"
             disabled={isSubmitting}
             className="w-full"
+          loading={isSubmitting}
+          loadingLabel="Memproses..."
           >
             {isSubmitting ? "Memproses..." : "Daftar & Lanjutkan"}
           </Button>
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </div>
   );

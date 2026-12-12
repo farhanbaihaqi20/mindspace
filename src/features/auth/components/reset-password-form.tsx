@@ -13,7 +13,9 @@ import {
   resetPasswordSchema,
   type ResetPasswordInput,
 } from "@/lib/auth/schemas";
+import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
@@ -114,7 +116,9 @@ export function ResetPasswordForm() {
           noValidate
           onSubmit={handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <Field
             label="Kata Sandi Baru"
             htmlFor="password"
@@ -158,37 +162,61 @@ export function ResetPasswordForm() {
             variant="primary"
             disabled={isSubmitting}
             className="w-full"
+          loading={isSubmitting}
+          loadingLabel="Menyimpan..."
           >
             {isSubmitting ? "Menyimpan..." : "Simpan Kata Sandi Baru"}
           </Button>
-        </form>
+            </fieldset>
+          </form>
 
         {/* Desktop Card Footer */}
         <div className="hidden flex-col gap-2 pt-2 lg:flex">
           <div className="h-px w-full bg-border" />
           <div className="flex h-11 items-center">
             <form action={cancelRecoveryAction}>
-              <button
-                type="submit"
-                className="cursor-pointer text-[14px] leading-[22px] font-normal text-primary hover:underline"
-              >
-                ‹ Kembali ke Masuk
-              </button>
+<CancelRecoveryLink />
             </form>
           </div>
         </div>
 
         {/* Mobile Card Footer */}
         <form action={cancelRecoveryAction} className="flex flex-col lg:hidden">
-          <Button
-            type="submit"
-            variant="outline"
-            className="w-full border-border/60 text-primary"
-          >
-            ‹ Kembali ke Masuk
-          </Button>
+<CancelRecoveryButton />
         </form>
       </Card>
     </div>
+  );
+}
+
+function CancelRecoveryLink() {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      aria-busy={pending || undefined}
+      className="inline-flex cursor-pointer items-center gap-2 text-[14px] leading-[22px] font-normal text-primary hover:underline disabled:opacity-50"
+    >
+      {pending ? <Spinner size={18} /> : null}
+      <span role={pending ? "status" : undefined}>
+        {pending ? "Memuat..." : "‹ Kembali ke Masuk"}
+      </span>
+    </button>
+  );
+}
+
+function CancelRecoveryButton() {
+  const { pending } = useFormStatus();
+  return (
+    <Button
+      type="submit"
+      variant="outline"
+      className="w-full border-border/60 text-primary"
+      loading={pending}
+      loadingLabel="Memuat..."
+    >
+      ‹ Kembali ke Masuk
+    </Button>
   );
 }

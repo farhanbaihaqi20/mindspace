@@ -1,7 +1,6 @@
 import { logoutAction } from "@/lib/auth/actions";
-import { Button } from "@/components/ui/button";
-import { MaterialIcon } from "@/components/ui/material-icon";
 import { Pill } from "@/components/ui/pill";
+import { LogoutButton } from "@/components/layout/logout-button";
 
 type HeaderProps = {
   dateLabel?: string;
@@ -49,15 +48,7 @@ export function Header({
           )}
           {showLogout ? (
             <form action={logoutAction}>
-              <Button
-                type="submit"
-                variant="outline"
-                size="sm"
-                className="h-9 px-3"
-              >
-                <MaterialIcon name="logout" size={18} />
-                <span>Keluar</span>
-              </Button>
+              <LogoutButton mode="full" />
             </form>
           ) : null}
         </div>
@@ -81,15 +72,7 @@ export function Header({
           </div>
           {showLogout ? (
             <form action={logoutAction}>
-              <Button
-                type="submit"
-                variant="outline"
-                size="icon"
-                aria-label="Keluar"
-                title="Keluar"
-              >
-                <MaterialIcon name="logout" size={20} />
-              </Button>
+              <LogoutButton mode="icon" />
             </form>
           ) : null}
         </div>

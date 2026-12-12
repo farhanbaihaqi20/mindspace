@@ -4,6 +4,7 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card } from "@/components/ui/card";
+import { Select } from "@/components/ui/select";
 import { Field } from "@/components/ui/field";
 import { updateProfileAction } from "@/lib/profile/actions";
 import {
@@ -22,9 +23,6 @@ import {
   type RhythmSectionInput,
 } from "@/features/settings/components/settings-section-schemas";
 import type { ProfileRow } from "@/types/database";
-
-const SELECT_CLASS_NAME =
-  "h-11 w-full cursor-pointer rounded-control border border-border bg-surface px-3.5 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
 const TIME_INPUT_CLASS_NAME =
   "h-11 w-full rounded-control border border-border bg-surface px-4 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
@@ -116,7 +114,9 @@ export function RhythmSection({ profile, onSaved }: RhythmSectionProps) {
           onSubmit={form.handleSubmit(onSubmit)}
           className="flex flex-col gap-5"
           noValidate
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <SectionHeading
             id="settings-section-rhythm"
             icon="schedule"
@@ -132,11 +132,10 @@ export function RhythmSection({ profile, onSaved }: RhythmSectionProps) {
               htmlFor="settings-focus-preference"
               error={form.formState.errors.focusPreference?.message}
             >
-              <select
+              <Select
                 id="settings-focus-preference"
                 aria-invalid={Boolean(form.formState.errors.focusPreference)}
                 disabled={isSubmitting}
-                className={SELECT_CLASS_NAME}
                 {...form.register("focusPreference", { valueAsNumber: true })}
               >
                 {focusOptions.map((option) => (
@@ -144,7 +143,7 @@ export function RhythmSection({ profile, onSaved }: RhythmSectionProps) {
                     {option.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </Field>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -185,7 +184,8 @@ export function RhythmSection({ profile, onSaved }: RhythmSectionProps) {
             isSubmitting={isSubmitting}
             submitLabel="Simpan Preferensi"
           />
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </section>
   );

@@ -78,10 +78,12 @@ export function SectionSaveBar({
         type="submit"
         variant="primary"
         size="default"
-        disabled={!isDirty || isSubmitting}
+        disabled={!isDirty}
+        loading={isSubmitting}
+        loadingLabel={submittingLabel}
         className={buttonClassName ? `w-full shrink-0 sm:w-auto ${buttonClassName}` : "w-full shrink-0 sm:w-auto"}
       >
-        {isSubmitting ? submittingLabel : submitLabel}
+        {submitLabel}
       </Button>
     </div>
   );

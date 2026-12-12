@@ -7,6 +7,9 @@ import { useRouter } from "next/navigation";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
+import { Select } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { MaterialIcon } from "@/components/ui/material-icon";
@@ -43,9 +46,6 @@ type OnboardingWizardProps = {
   initialStep: OnboardingStep;
 };
 
-const SELECT_CLASS_NAME =
-  "h-11 w-full cursor-pointer rounded-control border border-border bg-surface px-3.5 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
-
 const TIME_INPUT_CLASS_NAME =
   "h-11 w-full rounded-control border border-border bg-surface px-4 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -73,13 +73,8 @@ export function OnboardingWizard({
     control: consentForm.control,
     name: "consentDataProcessing",
   });
-  const watchedConsentNotifications = useWatch({
-    control: consentForm.control,
-    name: "consentNotifications",
-  });
-  const bothConsented = Boolean(
-    watchedConsentData && watchedConsentNotifications,
-  );
+  // Notifikasi opsional: tombol aktif cukup dengan persetujuan data.
+  const dataConsented = Boolean(watchedConsentData);
 
   const rhythmForm = useForm<OnboardingRhythmInput>({
     resolver: zodResolver(onboardingRhythmSchema),
@@ -239,6 +234,7 @@ export function OnboardingWizard({
     <div className="flex min-h-screen w-full flex-col bg-background text-ink">
       <header className="mx-auto flex w-full max-w-[768px] items-center justify-between gap-4 px-4 pt-5 pb-3 lg:px-0 lg:pt-10 lg:pb-4">
         <div className="flex items-center gap-3">
+          {step === 1 ? <BackButton fallbackHref="/" /> : null}
           <span className="hidden text-[18px] leading-6 font-semibold tracking-tight text-ink lg:inline">
             MindSpace
           </span>
@@ -252,9 +248,13 @@ export function OnboardingWizard({
           type="button"
           onClick={handleSkipSession}
           disabled={isSkipping || isCompleting}
-          className="cursor-pointer text-[13px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 lg:text-[14px]"
+          aria-busy={isSkipping || undefined}
+          className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 text-[13px] leading-5 font-medium text-muted transition-colors hover:text-ink disabled:cursor-not-allowed disabled:opacity-50 lg:text-[14px]"
         >
-          Lewati untuk sekarang
+          {isSkipping ? <Spinner size={18} /> : null}
+          <span role={isSkipping ? "status" : undefined}>
+            {isSkipping ? "Memuat..." : "Lewati untuk sekarang"}
+          </span>
         </button>
       </header>
 
@@ -312,7 +312,9 @@ export function OnboardingWizard({
               onSubmit={consentForm.handleSubmit(handleConsentSubmit)}
               className="flex flex-col gap-6"
               noValidate
+              aria-busy={consentForm.formState.isSubmitting}
             >
+              <fieldset disabled={consentForm.formState.isSubmitting} className="contents">
               <Card
                 size="lg"
                 tone="surface"
@@ -353,7 +355,7 @@ export function OnboardingWizard({
                     />
                     <span className="text-[14px] leading-[22px] font-medium text-ink">
                       Saya menyetujui pengingat notifikasi untuk sesi fokus dan
-                      pemulihan.
+                      pemulihan. (Opsional)
                     </span>
                   </label>
                 </div>
@@ -368,7 +370,9 @@ export function OnboardingWizard({
                 <Button
                   type="submit"
                   size="lg"
-                  disabled={!bothConsented || consentForm.formState.isSubmitting}
+                  disabled={!dataConsented || consentForm.formState.isSubmitting}
+          loading={consentForm.formState.isSubmitting}
+          loadingLabel="Menyimpan..."
                 >
                   <span>
                     {consentForm.formState.isSubmitting
@@ -378,7 +382,8 @@ export function OnboardingWizard({
                   <MaterialIcon name="arrow_forward" size={18} />
                 </Button>
               </div>
-            </form>
+            </fieldset>
+          </form>
           ) : null}
 
           {step === 2 ? (
@@ -387,7 +392,9 @@ export function OnboardingWizard({
               onSubmit={rhythmForm.handleSubmit(handleRhythmSubmit)}
               className="flex flex-col gap-6"
               noValidate
+              aria-busy={rhythmForm.formState.isSubmitting}
             >
+              <fieldset disabled={rhythmForm.formState.isSubmitting} className="contents">
               <Card
                 size="lg"
                 tone="surface"
@@ -400,12 +407,11 @@ export function OnboardingWizard({
                     hint="Dipakai untuk tanggal check-in dan batas hari."
                     error={rhythmForm.formState.errors.timezone?.message}
                   >
-                    <select
+                    <Select
                       id="onboarding-timezone"
                       aria-invalid={Boolean(
                         rhythmForm.formState.errors.timezone,
                       )}
-                      className={SELECT_CLASS_NAME}
                       {...rhythmForm.register("timezone")}
                     >
                       {timezoneOptions.map((option) => (
@@ -413,7 +419,7 @@ export function OnboardingWizard({
                           {option.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
 
                   <Field
@@ -422,12 +428,11 @@ export function OnboardingWizard({
                     hint="Bisa diubah kapan saja sesuai energimu."
                     error={rhythmForm.formState.errors.focusPreference?.message}
                   >
-                    <select
+                    <Select
                       id="onboarding-focus-preference"
                       aria-invalid={Boolean(
                         rhythmForm.formState.errors.focusPreference,
                       )}
-                      className={SELECT_CLASS_NAME}
                       {...rhythmForm.register("focusPreference", {
                         valueAsNumber: true,
                       })}
@@ -437,7 +442,7 @@ export function OnboardingWizard({
                           {option.label}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </Field>
                 </div>
 
@@ -492,6 +497,8 @@ export function OnboardingWizard({
                   type="submit"
                   size="lg"
                   disabled={rhythmForm.formState.isSubmitting}
+          loading={rhythmForm.formState.isSubmitting}
+          loadingLabel="Menyimpan..."
                 >
                   <span>
                     {rhythmForm.formState.isSubmitting
@@ -501,7 +508,8 @@ export function OnboardingWizard({
                   <MaterialIcon name="arrow_forward" size={18} />
                 </Button>
               </div>
-            </form>
+            </fieldset>
+          </form>
           ) : null}
 
           {step === 3 ? (
@@ -540,7 +548,7 @@ export function OnboardingWizard({
 
                 <div className="flex items-center justify-between gap-4 py-3 last:pb-0">
                   <span className="text-[14px] leading-5 font-medium text-muted">
-                    Persetujuan Data &amp; Notifikasi
+                    Persetujuan Data
                   </span>
                   <Pill variant="tint">Disetujui</Pill>
                 </div>
@@ -561,6 +569,8 @@ export function OnboardingWizard({
                   size="lg"
                   onClick={handleCompleteOnboarding}
                   disabled={isCompleting}
+          loading={isCompleting}
+          loadingLabel="Menyelesaikan..."
                 >
                   <span>
                     {isCompleting
@@ -599,7 +609,9 @@ export function OnboardingWizard({
             form="onboarding-step-1-form"
             size="mobilePrimary"
             className="w-full px-4 text-[14px]"
-            disabled={!bothConsented || consentForm.formState.isSubmitting}
+            disabled={!dataConsented || consentForm.formState.isSubmitting}
+          loading={consentForm.formState.isSubmitting}
+          loadingLabel="Menyimpan..."
           >
             <span>
               {consentForm.formState.isSubmitting
@@ -616,6 +628,8 @@ export function OnboardingWizard({
             size="mobilePrimary"
             className="shrink-0 px-5 text-[14px]"
             disabled={rhythmForm.formState.isSubmitting}
+          loading={rhythmForm.formState.isSubmitting}
+          loadingLabel="Menyimpan..."
           >
             <span>
               {rhythmForm.formState.isSubmitting ? "Menyimpan..." : "Lanjut"}
@@ -630,6 +644,8 @@ export function OnboardingWizard({
             className="shrink-0 px-4 text-[13px]"
             onClick={handleCompleteOnboarding}
             disabled={isCompleting}
+          loading={isCompleting}
+          loadingLabel="Menyimpan..."
           >
             <span>
               {isCompleting ? "Menyimpan..." : "Selesai & Buka Dashboard"}

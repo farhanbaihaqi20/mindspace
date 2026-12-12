@@ -12,6 +12,7 @@ import {
 } from "@/lib/auth/actions";
 import { verifyOtpSchema, type VerifyOtpInput } from "@/lib/auth/schemas";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -236,7 +237,9 @@ export function VerifyOtpForm({
           noValidate
           onSubmit={handleSubmit(onSubmit)}
           className="flex flex-col gap-4"
+          aria-busy={isSubmitting}
         >
+          <fieldset disabled={isSubmitting} className="contents">
           <div className="flex flex-col gap-2">
             <div
               role="group"
@@ -293,10 +296,13 @@ export function VerifyOtpForm({
             variant="primary"
             disabled={isSubmitting}
             className="w-full"
+          loading={isSubmitting}
+          loadingLabel="Memverifikasi..."
           >
             {isSubmitting ? "Memverifikasi..." : "Verifikasi Kode"}
           </Button>
-        </form>
+            </fieldset>
+          </form>
 
         <div className="text-[12px] leading-[22px]">
           {secondsLeft > 0 ? (
@@ -307,10 +313,14 @@ export function VerifyOtpForm({
             <button
               type="button"
               onClick={handleResend}
-              disabled={isResending}
-              className="cursor-pointer font-medium text-primary hover:underline disabled:opacity-50"
+              disabled={isResending || isSubmitting}
+              aria-busy={isResending || undefined}
+              className="inline-flex cursor-pointer items-center gap-2 font-medium text-primary hover:underline disabled:opacity-50"
             >
-              {isResending ? "Mengirim ulang..." : "Kirim ulang kode"}
+              {isResending ? <Spinner size={18} /> : null}
+              <span role={isResending ? "status" : undefined}>
+                {isResending ? "Mengirim ulang..." : "Kirim ulang kode"}
+              </span>
             </button>
           )}
         </div>

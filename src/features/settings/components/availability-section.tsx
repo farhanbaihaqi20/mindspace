@@ -264,6 +264,8 @@ export function AvailabilitySection({
               size="sm"
               onClick={() => void handleRetryLoad()}
               disabled={refetchPending}
+          loading={refetchPending}
+          loadingLabel="Memuat..."
             >
               {refetchPending ? "Memuat..." : "Coba Lagi"}
             </Button>

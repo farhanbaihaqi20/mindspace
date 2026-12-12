@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Pill } from "@/components/ui/pill";
 import { buttonVariants } from "@/components/ui/button";
+import { BackButton } from "@/components/ui/back-button";
 import { cn } from "@/lib/utils";
 
 type EmptyRouteShellProps = {
@@ -30,6 +31,7 @@ export function EmptyRouteShell({
 }: EmptyRouteShellProps) {
   return (
     <div className="flex flex-col gap-6">
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       <div className="flex flex-col gap-1">
         {eyebrow ? (
           <p className="text-[12px] leading-4 font-semibold tracking-[0.12px] text-muted uppercase">

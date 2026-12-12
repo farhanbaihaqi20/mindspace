@@ -4,10 +4,10 @@ import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import { Card } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { MaterialIcon } from "@/components/ui/material-icon";
 import { useDialogBehavior } from "@/features/tasks/components/use-dialog-behavior";
 import { updateDigitalLogAction } from "@/lib/digital-balance/actions";
 import { DIGITAL_CATEGORY_OPTIONS } from "@/lib/digital-balance/constants";
@@ -23,9 +23,6 @@ type EditDigitalLogDialogProps = {
   onClose: () => void;
   onUpdated: (updatedLog: DigitalActivityLogRow, message: string) => void;
 };
-
-const SELECT_CLASS_NAME =
-  "h-[44px] w-full cursor-pointer appearance-none rounded-control border border-border bg-surface px-4 pr-10 text-[14px] leading-[22px] font-normal text-ink transition-colors outline-none focus-visible:border-[1.5px] focus-visible:border-primary/75 aria-invalid:border-[1.5px] aria-invalid:border-danger disabled:cursor-not-allowed disabled:opacity-50";
 
 export function EditDigitalLogDialog({
   log,
@@ -135,7 +132,9 @@ export function EditDigitalLogDialog({
           onSubmit={form.handleSubmit(handleSubmit)}
           className="mt-4 flex flex-col gap-4"
           noValidate
+          aria-busy={form.formState.isSubmitting}
         >
+          <fieldset disabled={form.formState.isSubmitting} className="contents">
           <Field
             label="Tanggal"
             htmlFor="edit-digital-local-date"
@@ -155,13 +154,12 @@ export function EditDigitalLogDialog({
             error={categoryError}
           >
             <div className="relative">
-              <select
+              <Select
                 id="edit-digital-category"
                 aria-invalid={Boolean(categoryError)}
                 aria-describedby={
                   categoryError ? "edit-digital-category-error" : undefined
                 }
-                className={SELECT_CLASS_NAME}
                 {...form.register("category")}
               >
                 {DIGITAL_CATEGORY_OPTIONS.map((option) => (
@@ -169,12 +167,7 @@ export function EditDigitalLogDialog({
                     {option.label}
                   </option>
                 ))}
-              </select>
-              <MaterialIcon
-                name="expand_more"
-                size={20}
-                className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
-              />
+              </Select>
             </div>
           </Field>
 
@@ -243,6 +236,8 @@ export function EditDigitalLogDialog({
                 type="submit"
                 disabled={form.formState.isSubmitting}
                 className="min-h-[44px]"
+          loading={form.formState.isSubmitting}
+          loadingLabel="Menyimpan..."
               >
                 {form.formState.isSubmitting
                   ? "Menyimpan..."
@@ -250,7 +245,8 @@ export function EditDigitalLogDialog({
               </Button>
             </div>
           )}
-        </form>
+            </fieldset>
+          </form>
       </Card>
     </div>
   );

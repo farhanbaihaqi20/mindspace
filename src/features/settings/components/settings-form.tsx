@@ -2,7 +2,8 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
+import { LogoutButton } from "@/components/layout/logout-button";
+import { BackButton } from "@/components/ui/back-button";
 import { Card } from "@/components/ui/card";
 import { MaterialIcon } from "@/components/ui/material-icon";
 import { DeleteAccountSection } from "@/features/settings/components/delete-account-section";
@@ -56,6 +57,7 @@ export function SettingsForm({
 
   return (
     <div className="mx-auto flex w-full max-w-[832px] flex-col gap-6">
+      <BackButton fallbackHref="/dashboard" className="self-start" />
       <div className="flex flex-col gap-1">
         <h1 className="text-[24px] leading-8 font-semibold text-ink lg:text-[28px] lg:leading-9">
           Pengaturan &amp; Privasi
@@ -96,15 +98,7 @@ export function SettingsForm({
               description="Keluar dari akunmu di perangkat ini."
             />
             <form action={logoutAction} className="shrink-0">
-              <Button
-                type="submit"
-                variant="outline"
-                size="default"
-                className="min-h-[44px] w-full sm:w-auto"
-              >
-                <MaterialIcon name="logout" size={18} />
-                <span>Keluar</span>
-              </Button>
+<LogoutButton mode="settings" />
             </form>
           </div>
         </Card>

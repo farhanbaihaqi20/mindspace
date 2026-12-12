@@ -48,12 +48,9 @@ export const onboardingConsentSchema = z.object({
       (value) => value === true,
       "Setujui pemrosesan data untuk melanjutkan.",
     ),
-  consentNotifications: z
-    .boolean()
-    .refine(
-      (value) => value === true,
-      "Setujui pengingat notifikasi untuk melanjutkan.",
-    ),
+  // Pengingat notifikasi bersifat opsional: boleh tidak dicentang dan
+  // tidak menggerbang tombol "Saya Setuju & Lanjut".
+  consentNotifications: z.boolean(),
 });
 
 export const onboardingRhythmSchema = z
