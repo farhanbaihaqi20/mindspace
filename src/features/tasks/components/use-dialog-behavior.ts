@@ -35,6 +35,11 @@ export function useDialogBehavior(onRequestClose: () => void) {
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
+        // Popup dropdown custom (portal di luar dialog) menutup dirinya
+        // sendiri dengan Escape; dialog di belakangnya tidak ikut tertutup.
+        if (document.querySelector('[data-slot="select-popup"]')) {
+          return;
+        }
         event.preventDefault();
         requestCloseRef.current();
         return;

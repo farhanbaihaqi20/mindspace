@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -153,22 +153,25 @@ export function EditDigitalLogDialog({
             htmlFor="edit-digital-category"
             error={categoryError}
           >
-            <div className="relative">
-              <Select
-                id="edit-digital-category"
-                aria-invalid={Boolean(categoryError)}
-                aria-describedby={
-                  categoryError ? "edit-digital-category-error" : undefined
-                }
-                {...form.register("category")}
-              >
-                {DIGITAL_CATEGORY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </div>
+            <Controller
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <Select
+                  id="edit-digital-category"
+                  name={field.name}
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  options={DIGITAL_CATEGORY_OPTIONS}
+                  aria-invalid={Boolean(categoryError)}
+                  aria-describedby={
+                    categoryError ? "edit-digital-category-error" : undefined
+                  }
+                />
+              )}
+            />
           </Field>
 
           <Field

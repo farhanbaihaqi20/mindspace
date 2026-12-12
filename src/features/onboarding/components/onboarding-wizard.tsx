@@ -4,7 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useForm, useWatch } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
@@ -407,19 +407,29 @@ export function OnboardingWizard({
                     hint="Dipakai untuk tanggal check-in dan batas hari."
                     error={rhythmForm.formState.errors.timezone?.message}
                   >
-                    <Select
-                      id="onboarding-timezone"
-                      aria-invalid={Boolean(
-                        rhythmForm.formState.errors.timezone,
+                    <Controller
+                      control={rhythmForm.control}
+                      name="timezone"
+                      render={({ field }) => (
+                        <Select
+                          id="onboarding-timezone"
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          options={timezoneOptions}
+                          aria-invalid={Boolean(
+                            rhythmForm.formState.errors.timezone,
+                          )}
+                          aria-describedby={
+                            rhythmForm.formState.errors.timezone
+                              ? "onboarding-timezone-error"
+                              : "onboarding-timezone-hint"
+                          }
+                        />
                       )}
-                      {...rhythmForm.register("timezone")}
-                    >
-                      {timezoneOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
+                    />
                   </Field>
 
                   <Field
@@ -428,21 +438,34 @@ export function OnboardingWizard({
                     hint="Bisa diubah kapan saja sesuai energimu."
                     error={rhythmForm.formState.errors.focusPreference?.message}
                   >
-                    <Select
-                      id="onboarding-focus-preference"
-                      aria-invalid={Boolean(
-                        rhythmForm.formState.errors.focusPreference,
+                    <Controller
+                      control={rhythmForm.control}
+                      name="focusPreference"
+                      render={({ field }) => (
+                        <Select
+                          id="onboarding-focus-preference"
+                          name={field.name}
+                          ref={field.ref}
+                          onBlur={field.onBlur}
+                          value={String(field.value)}
+                          onValueChange={(nextValue) =>
+                            field.onChange(Number(nextValue))
+                          }
+                          options={focusOptions.map((option) => ({
+                            value: String(option.value),
+                            label: option.label,
+                          }))}
+                          aria-invalid={Boolean(
+                            rhythmForm.formState.errors.focusPreference,
+                          )}
+                          aria-describedby={
+                            rhythmForm.formState.errors.focusPreference
+                              ? "onboarding-focus-preference-error"
+                              : "onboarding-focus-preference-hint"
+                          }
+                        />
                       )}
-                      {...rhythmForm.register("focusPreference", {
-                        valueAsNumber: true,
-                      })}
-                    >
-                      {focusOptions.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </Select>
+                    />
                   </Field>
                 </div>
 

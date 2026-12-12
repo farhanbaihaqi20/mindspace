@@ -198,10 +198,15 @@ export function EditDraftDialog({
             <Select
               id="edit-draft-item"
               value={watchedItemId}
-              onChange={(event) => handleSelectItemChange(event.target.value)}
+              onValueChange={handleSelectItemChange}
               disabled={form.formState.isSubmitting}
-            >
-              {focusItems.map((item) => {
+              aria-invalid={Boolean(form.formState.errors.item_id)}
+              aria-describedby={
+                form.formState.errors.item_id
+                  ? "edit-draft-item-error"
+                  : undefined
+              }
+              options={focusItems.map((item) => {
                 const title = item.task_id
                   ? (taskMetaMap[item.task_id]?.title ?? "Sesi Fokus")
                   : "Sesi Fokus";
@@ -211,13 +216,12 @@ export function EditDraftDialog({
                   timezone,
                 );
                 const duration = getDurationMinutes(item.starts_at, item.ends_at);
-                return (
-                  <option key={item.id} value={item.id}>
-                    {timeRange} · {title} ({duration} mnt)
-                  </option>
-                );
+                return {
+                  value: item.id,
+                  label: `${timeRange} · ${title} (${duration} mnt)`,
+                };
               })}
-            </Select>
+            />
           </Field>
 
           <div className="flex flex-col gap-2">

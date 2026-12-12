@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -303,17 +303,27 @@ export function TaskFormDialog({
               htmlFor="task-category"
               error={form.formState.errors.category?.message}
             >
-              <Select
-                id="task-category"
-                aria-invalid={Boolean(form.formState.errors.category)}
-                {...form.register("category")}
-              >
-                {TASK_CATEGORY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
+              <Controller
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <Select
+                    id="task-category"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={TASK_CATEGORY_OPTIONS}
+                    aria-invalid={Boolean(form.formState.errors.category)}
+                    aria-describedby={
+                      form.formState.errors.category
+                        ? "task-category-error"
+                        : undefined
+                    }
+                  />
+                )}
+              />
             </Field>
 
             <Field
@@ -321,17 +331,27 @@ export function TaskFormDialog({
               htmlFor="task-difficulty"
               error={form.formState.errors.difficulty?.message}
             >
-              <Select
-                id="task-difficulty"
-                aria-invalid={Boolean(form.formState.errors.difficulty)}
-                {...form.register("difficulty")}
-              >
-                {TASK_DIFFICULTY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
+              <Controller
+                control={form.control}
+                name="difficulty"
+                render={({ field }) => (
+                  <Select
+                    id="task-difficulty"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={TASK_DIFFICULTY_OPTIONS}
+                    aria-invalid={Boolean(form.formState.errors.difficulty)}
+                    aria-describedby={
+                      form.formState.errors.difficulty
+                        ? "task-difficulty-error"
+                        : undefined
+                    }
+                  />
+                )}
+              />
             </Field>
 
             <Field
@@ -339,17 +359,27 @@ export function TaskFormDialog({
               htmlFor="task-priority"
               error={form.formState.errors.priority?.message}
             >
-              <Select
-                id="task-priority"
-                aria-invalid={Boolean(form.formState.errors.priority)}
-                {...form.register("priority")}
-              >
-                {TASK_PRIORITY_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
+              <Controller
+                control={form.control}
+                name="priority"
+                render={({ field }) => (
+                  <Select
+                    id="task-priority"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={TASK_PRIORITY_OPTIONS}
+                    aria-invalid={Boolean(form.formState.errors.priority)}
+                    aria-describedby={
+                      form.formState.errors.priority
+                        ? "task-priority-error"
+                        : undefined
+                    }
+                  />
+                )}
+              />
             </Field>
           </div>
 

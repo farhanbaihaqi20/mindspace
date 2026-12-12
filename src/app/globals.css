@@ -154,22 +154,3 @@
   }
 }
 
-/* Daftar opsi dropdown native mengikuti color palette (token DESIGN.md).
-   Browser membatasi styling popup native; ini menyamakan yang bisa diatur. */
-select {
-  color-scheme: light;
-}
-
-select option {
-  background-color: var(--ms-surface);
-  color: var(--ms-ink);
-}
-
-select option:checked {
-  background-color: var(--ms-tint);
-  color: var(--ms-ink);
-}
-
-select option:disabled {
-  color: var(--ms-muted);
-}

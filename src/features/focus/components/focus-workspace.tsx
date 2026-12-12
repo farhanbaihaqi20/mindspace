@@ -1156,26 +1156,31 @@ export function FocusWorkspace({
                     <div className="relative">
                       <Select
                         id="focus-task-select"
+                        name={field.name}
+                        ref={field.ref}
+                        onBlur={field.onBlur}
                         disabled={isSessionActive || isMutating}
                         value={field.value}
-                        onChange={(event) => {
-                          field.onChange(event.target.value);
+                        onValueChange={(nextValue) => {
+                          field.onChange(nextValue);
                           if (
                             planItemContext &&
-                            (planItemContext.task_id ?? "") !==
-                              event.target.value
+                            (planItemContext.task_id ?? "") !== nextValue
                           ) {
                             setPlanItemContext(null);
                           }
                         }}
-                      >
-                        <option value="">Sesi Fokus Umum (tanpa tugas)</option>
-                        {data.activeTasks.map((task) => (
-                          <option key={task.id} value={task.id}>
-                            {task.title}
-                          </option>
-                        ))}
-                      </Select>
+                        options={[
+                          {
+                            value: "",
+                            label: "Sesi Fokus Umum (tanpa tugas)",
+                          },
+                          ...data.activeTasks.map((task) => ({
+                            value: task.id,
+                            label: task.title,
+                          })),
+                        ]}
+                      />
                     </div>
                   )}
                 />

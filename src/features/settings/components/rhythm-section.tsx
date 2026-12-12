@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
@@ -132,18 +132,35 @@ export function RhythmSection({ profile, onSaved }: RhythmSectionProps) {
               htmlFor="settings-focus-preference"
               error={form.formState.errors.focusPreference?.message}
             >
-              <Select
-                id="settings-focus-preference"
-                aria-invalid={Boolean(form.formState.errors.focusPreference)}
-                disabled={isSubmitting}
-                {...form.register("focusPreference", { valueAsNumber: true })}
-              >
-                {focusOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
+              <Controller
+                control={form.control}
+                name="focusPreference"
+                render={({ field }) => (
+                  <Select
+                    id="settings-focus-preference"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={String(field.value)}
+                    onValueChange={(nextValue) =>
+                      field.onChange(Number(nextValue))
+                    }
+                    options={focusOptions.map((option) => ({
+                      value: String(option.value),
+                      label: option.label,
+                    }))}
+                    aria-invalid={Boolean(
+                      form.formState.errors.focusPreference,
+                    )}
+                    aria-describedby={
+                      form.formState.errors.focusPreference
+                        ? "settings-focus-preference-error"
+                        : undefined
+                    }
+                    disabled={isSubmitting}
+                  />
+                )}
+              />
             </Field>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

@@ -341,24 +341,23 @@ export function InsightsWorkspace({ initialResult }: InsightsWorkspaceProps) {
           <Select
             id="insight-period-select"
             aria-label="Pilih periode laporan"
-            value={selectedWeekOffset}
+            value={String(selectedWeekOffset)}
             disabled={isLoadingArea}
-            onChange={(event) => {
-              const parsed = Number(event.target.value);
+            onValueChange={(nextValue) => {
+              const parsed = Number(nextValue);
               if (Number.isInteger(parsed)) {
                 void handlePeriodChange(parsed);
               }
             }}
-            className="font-medium"
-          >
-            {periodOptions.map((option) => (
-              <option key={option.weekOffset} value={option.weekOffset}>
-                {option.weekOffset === selectedWeekOffset && reportData
+            options={periodOptions.map((option) => ({
+              value: String(option.weekOffset),
+              label:
+                option.weekOffset === selectedWeekOffset && reportData
                   ? `${option.rangeLabel} (${reportData.metrics.distinct_data_days}/${reportData.metrics.period_days} hari · ${option.timezoneTag})`
-                  : option.desktopLabel}
-              </option>
-            ))}
-          </Select>
+                  : option.desktopLabel,
+            }))}
+            className="font-medium"
+          />
           <span className="sr-only" data-slot="insight-period-meta">
             {activePeriod.rangeLabel} · {activeTimezone} · {mobileSelectSuffix}
           </span>

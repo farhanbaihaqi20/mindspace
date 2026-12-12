@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@/components/ui/button";
 import { BackButton } from "@/components/ui/back-button";
@@ -298,23 +298,26 @@ export function DigitalBalanceWorkspace({
               htmlFor="digital-category"
               error={categoryError}
             >
-              <div className="relative">
-                <Select
-                  id="digital-category"
-                  disabled={form.formState.isSubmitting}
-                  aria-invalid={Boolean(categoryError)}
-                  aria-describedby={
-                    categoryError ? "digital-category-error" : undefined
-                  }
-                  {...form.register("category")}
-                >
-                  {DIGITAL_CATEGORY_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+              <Controller
+                control={form.control}
+                name="category"
+                render={({ field }) => (
+                  <Select
+                    id="digital-category"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={DIGITAL_CATEGORY_OPTIONS}
+                    disabled={form.formState.isSubmitting}
+                    aria-invalid={Boolean(categoryError)}
+                    aria-describedby={
+                      categoryError ? "digital-category-error" : undefined
+                    }
+                  />
+                )}
+              />
             </Field>
 
             <Field

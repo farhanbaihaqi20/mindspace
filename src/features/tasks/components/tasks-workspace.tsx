@@ -504,16 +504,13 @@ export function TasksWorkspace({
           <Select
             id="tasks-sort-select"
             value={sortBy}
-            onChange={(event) => setSortBy(event.target.value as TaskSortValue)}
+            onValueChange={(nextValue) =>
+              setSortBy(nextValue as TaskSortValue)
+            }
+            options={TASK_SORT_OPTIONS}
             wrapperClassName="w-auto"
-            className="h-9 rounded-badge border-primary/40 bg-background pr-8 pl-3 text-[12px] leading-4 font-medium"
-          >
-            {TASK_SORT_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
+            className="h-9 rounded-badge border-primary/40 bg-background pr-2 pl-3 text-[12px] leading-4 font-medium"
+          />
         </div>
       </Card>
 

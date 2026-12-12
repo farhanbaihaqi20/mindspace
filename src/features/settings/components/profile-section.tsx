@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Card } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
@@ -142,18 +142,28 @@ export function ProfileSection({
               htmlFor="settings-timezone"
               error={form.formState.errors.timezone?.message}
             >
-              <Select
-                id="settings-timezone"
-                aria-invalid={Boolean(form.formState.errors.timezone)}
-                disabled={isSubmitting}
-                {...form.register("timezone")}
-              >
-                {timezoneOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
+              <Controller
+                control={form.control}
+                name="timezone"
+                render={({ field }) => (
+                  <Select
+                    id="settings-timezone"
+                    name={field.name}
+                    ref={field.ref}
+                    onBlur={field.onBlur}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    options={timezoneOptions}
+                    aria-invalid={Boolean(form.formState.errors.timezone)}
+                    aria-describedby={
+                      form.formState.errors.timezone
+                        ? "settings-timezone-error"
+                        : undefined
+                    }
+                    disabled={isSubmitting}
+                  />
+                )}
+              />
             </Field>
           </div>
 
