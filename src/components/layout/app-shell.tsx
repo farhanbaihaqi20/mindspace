@@ -11,6 +11,7 @@ type AppShellProps = {
   role?: "student" | "content-manager";
   userName?: string;
   userInitials?: string;
+  userEmail?: string;
   timezoneLabel?: string;
   dateLabel?: string;
   compactDateLabel?: string;
@@ -55,6 +56,7 @@ export function AppShell({
   role = "student",
   userName,
   userInitials,
+  userEmail,
   timezoneLabel,
   dateLabel,
   compactDateLabel,
@@ -69,6 +71,7 @@ export function AppShell({
           mode={role}
           userName={userName}
           userInitials={userInitials}
+          userEmail={userEmail}
           dateLabel={dateLabel ?? formatted.dateLabel}
           compactDateLabel={compactDateLabel ?? formatted.compactDateLabel}
           timezoneLabel={formatted.timezoneLabel}

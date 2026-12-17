@@ -52,6 +52,7 @@ async function AuthenticatedStudentShell({
       role="student"
       userName={displayName}
       userInitials={getInitials(displayName)}
+      userEmail={session.user.email ?? undefined}
       timezoneLabel={session.profile?.timezone ?? ""}
     >
       {children}

@@ -27,6 +27,7 @@ async function AuthenticatedContentShell({
   return (
     <AppShell
       role="content-manager"
+      userEmail={session.user.email ?? undefined}
       timezoneLabel={session.profile?.timezone ?? ""}
     >
       {children}

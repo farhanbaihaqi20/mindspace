@@ -1,87 +1,73 @@
-# MindSpace / Campus Rhythm
+<div align="center">
+  <img src="public/assets/mori/mori-wave.png" alt="MindSpace Mascot MORI" width="88" />
+  <h1>MindSpace: Campus Rhythm</h1>
+  <p><strong>Find Your Rhythm, Not Just Your Deadline.</strong></p>
+  <p>
+    Platform produktivitas berbasis web yang menyelaraskan jadwal kuliah, organisasi, dan waktu istirahat dengan kapasitas harian mahasiswa.
+  </p>
+  <p>
+    <img src="https://img.shields.io/badge/TECHCOMFEST-2027-355B49?style=flat-square" alt="TECHCOMFEST 2027" />
+    <img src="https://img.shields.io/badge/Category-Web%20Application-25382F?style=flat-square" alt="Web Application" />
+    <img src="https://img.shields.io/badge/Theme-Smart%20Lifestyle%20%26%20Digital%20Wellbeing-5D6B62?style=flat-square" alt="Smart Lifestyle & Digital Wellbeing" />
+  </p>
+</div>
 
-Platform produktivitas mahasiswa yang sadar wellbeing: check-in harian opsional, pengelolaan tugas, blok waktu tersedia, mesin rekomendasi jadwal berbasis aturan yang menghasilkan draft plan untuk diterima atau ditolak pengguna, timer fokus dan pemulihan, pencatatan aktivitas digital manual, dan insight mingguan deskriptif.
+## Tentang MindSpace
 
-MindSpace bukan alat diagnosis, terapi, atau konseling. Skor check-in adalah input refleksi subjektif pengguna; sistem tidak memberi label klinis dan tidak mengklaim sebab-akibat.
+Mahasiswa tidak kekurangan daftar tugas. Yang sering hilang adalah ruang untuk bernapas di tengah tenggat kuliah, kepanitiaan, dan kegiatan kampus yang saling bertumpuk.
 
-Dibangun untuk TECHCOMFEST 2027, kategori Web Application, subtema Smart Lifestyle & Digital Wellbeing.
-[]
-## Fitur
+**MindSpace** hadir sebagai ruang kerja harian yang menghubungkan manajemen tugas dengan kesadaran kapasitas diri. Pengguna mencatat kondisi harian secara sukarela, memetakan waktu luang yang benar-benar tersedia, lalu mendapatkan rancangan jadwal yang realistis lengkap dengan jeda pemulihan.
 
-- Autentikasi email dan kata sandi, termasuk reset kata sandi via kode OTP email.
-- Onboarding tiga langkah: persetujuan privasi, ritme harian (zona waktu, preferensi durasi fokus, jam aktif), dan ringkasan. Langkah dapat dilewati dan dilanjutkan pada login berikutnya.
-- Daily check-in opsional: mood, energi, stres, fokus, dan durasi tidur. Satu catatan per hari lokal, dapat diperbarui, dapat dilewati.
-- Task management: buat, ubah, mulai, selesaikan, batalkan, dan arsipkan tugas, dengan label terlambat turunan dari tenggat.
-- Blok waktu tersedia (availability) sebagai masukan penjadwalan.
-- Recommendation engine berbasis aturan (bukan AI generatif): menyusun draft jadwal dari tenggat, tingkat kepentingan, kapasitas waktu, dan kondisi check-in, lengkap dengan alasan per item dan pemeriksaan feasibility. Draft tidak aktif sebelum diterima pengguna; penolakan tidak mengubah jadwal yang sudah diterima.
-- Focus & recovery timer berbasis timestamp server; timer tidak mengubah status tugas secara otomatis.
-- Digital Balance Tracker: pencatatan durasi aktivitas digital manual per kategori dengan agregasi harian, edit, dan soft delete, tanpa penilaian moral dan tanpa membaca screen time perangkat.
-- Weekly Insight: ringkasan deskriptif tujuh hari dengan periode dan cakupan data yang dinyatakan terbuka; data kurang dari tujuh hari ditampilkan sebagai insufficient data, bukan pola karangan.
-- Privasi dan penghapusan akun permanen, termasuk halaman privasi publik.
+## Mengapa MindSpace Berbeda
 
-## Teknologi
-
-- Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui.
-- Supabase: Auth, PostgreSQL, Row Level Security pada semua tabel.
-- Zod dan react-hook-form untuk validasi client dan server.
-- date-fns dan date-fns-tz untuk seluruh konversi tanggal dan zona waktu profil.
-- Recharts untuk grafik insight.
-
-## Menjalankan secara lokal
-
-Prasyarat: Node.js 20 atau lebih baru dan proyek Supabase.
-
-1. Pasang dependensi.
-
-   ```bash
-   npm install
-   ```
-
-2. Salin `.env.example` menjadi `.env.local`, lalu isi dari dashboard Supabase proyek (Project Settings > API).
-
-   ```bash
-   cp .env.example .env.local
-   ```
-
-   `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di server untuk penghapusan akun permanen. Jangan memberi prefix `NEXT_PUBLIC_` pada key ini dan jangan commit nilainya.
-
-3. Terapkan skema database dari folder `supabase/migrations/` ke proyek Supabase, misalnya dengan Supabase CLI.
-
-   ```bash
-   supabase link --project-ref <project-ref>
-   supabase db push
-   ```
-
-4. Untuk alur lupa kata sandi via OTP email, aktifkan Custom SMTP pada proyek Supabase (Authentication > Emails) dan pastikan template Reset Password memuat kode `{{ .Token }}` dengan panjang OTP 6 digit. Tanpa SMTP kustom, email bawaan Supabase hanya terkirim ke anggota organisasi proyek.
-
-5. Jalankan server pengembangan.
-
-   ```bash
-   npm run dev
-   ```
-
-   Buka http://localhost:3000.
-
-## Skrip
-
-| Perintah | Fungsi |
+| Pilar | Pendekatan MindSpace |
 | --- | --- |
-| `npm run dev` | Server pengembangan |
-| `npm run build` | Build production |
-| `npm run start` | Menjalankan hasil build |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | Pemeriksaan tipe TypeScript |
+| **Energy-Aware Planning** | Jadwal disusun dari tenggat, prioritas, waktu luang nyata, serta kondisi energi dan fokus harian pengguna, bukan sekadar menumpuk pekerjaan sampai penuh. |
+| **Transparent & Controllable** | Setiap rekomendasi jadwal menampilkan alasan penempatan dan peringatan jika kapasitas waktu tidak cukup. Draft baru aktif setelah disetujui pengguna. |
+| **Calm & Human-Centered** | Tanpa papan peringkat, tanpa tekanan produktivitas berlebih, dan didampingi maskot MORI dengan antarmuka yang tenang. |
+| **Private by Default** | Seluruh catatan refleksi terisolasi penuh per akun dengan kendali persetujuan dan opsi hapus akun permanen kapan saja. |
 
-## Struktur proyek
+## Fitur Produk
 
-- `src/app/` — route App Router (landing, auth, onboarding, dashboard, check-in, tasks, planner, focus, digital-balance, insights, settings, privacy).
-- `src/features/` — komponen UI per fitur.
-- `src/lib/` — domain per fitur (auth, profile, checkin, tasks, availability, engine, planner, focus, digital-balance, insights) berisi skema validasi, query, dan Server Actions.
-- `src/components/` — komponen bersama dan layout.
-- `supabase/migrations/` — skema database, enum, constraint, index, dan policy RLS.
-- `docs/` — PRD, Spesifikasi Produk, Framework & States, DESIGN.md, dan ROADMAP slice.
-- `AGENTS.md` dan `PROGRESS.md` — aturan kerja dan papan progress proyek.
+### 1. Refleksi & Perencanaan Harian
+- **Daily Check-in:** Pencatatan opsional mood, energi, stres, fokus, dan durasi tidur. Cukup satu catatan per hari lokal, bisa diperbarui, atau dilewati kapan saja tanpa paksaan.
+- **Task Management:** Kelola tugas kuliah dan organisasi dengan tenggat, estimasi durasi, kesulitan, kategori, prioritas, transisi status yang jelas, penanda keterlambatan otomatis, dan arsip yang dapat dipulihkan.
+- **Ritme Harian & Waktu Tersedia:** Atur zona waktu, jam aktif, durasi fokus nyaman, serta blok waktu luang konkret dengan validasi benturan jadwal.
+- **Adaptive Planner:** Mesin penjadwalan berbasis aturan yang menghasilkan draft jadwal harian beserta alasan per blok dan evaluasi kelayakan kapasitas. Pengguna bebas mengedit, menerima ke Dashboard, atau menolak draft tanpa mengganggu jadwal aktif.
 
-## Data demo
+### 2. Eksekusi & Keseimbangan
+- **Dashboard Harian:** Pusat kendali harian yang menampilkan status check-in, tugas aktif, jadwal yang sudah diterima, ringkasan sesi fokus, serta jalan pintas cepat.
+- **Focus & Recovery Timer:** Timer kerja yang memisahkan sesi fokus dan jeda istirahat secara terukur berbasis waktu server, lengkap dengan pemulihan sesi apabila tab sempat tertutup. Selesai sesi tidak otomatis menutup tugas sebelum pengguna mengonfirmasinya.
+- **Digital Balance Tracker:** Pencatatan durasi aktivitas digital secara manual per kategori (akademik, media sosial, hiburan, komunikasi, lainnya) untuk membangun kesadaran penggunaan layar tanpa penilaian moral.
 
-Demo memakai akun dan data sintetis. Jangan memakai data pribadi nyata pada video demo atau tangkapan layar publik.
+### 3. Evaluasi & Dukungan
+- **Weekly Personal Insight:** Ringkasan deskriptif tujuh hari yang memadukan histori check-in, penyelesaian tugas, durasi fokus, dan aktivitas digital dalam bentuk grafik dan poin bacaan. Jika data belum memenuhi tujuh hari, aplikasi menyatakannya secara jujur tanpa menarik kesimpulan paksa.
+- **Resource Center:** Kumpulan artikel terkurasi seputar perawatan diri dan pengelolaan beban belajar dengan informasi pemilik konten dan tanggal verifikasi.
+- **Pengaturan Privasi & Akun:** Kendali penuh atas profil, persetujuan penggunaan data, halaman kebijakan privasi publik, reset kata sandi via kode OTP email, serta penghapusan akun dan data secara permanen.
+
+## Alur Pengalaman Pengguna
+
+1. **Atur Ritme:** Selesaikan onboarding singkat untuk memilih zona waktu, jam aktif, dan durasi fokus pilihan.
+2. **Catat Kondisi & Tugas:** Isi check-in harian jika berkenan, lalu kelola daftar tugas serta blok waktu luang.
+3. **Tinjau Rencana:** Buat draft jadwal di Adaptive Planner, periksa alasan dan kecukupan waktunya, lalu terima atau sesuaikan.
+4. **Jalankan & Refleksikan:** Kerjakan tugas dengan Focus & Recovery Timer dan tinjau pola mingguan melalui Weekly Insight.
+
+## Komitmen Etika & Privasi
+
+MindSpace dirancang sebagai alat bantu produktivitas yang sadar kesejahteraan, **bukan alat diagnosis medis, terapi, atau layanan penanganan krisis**. Skor check-in sepenuhnya merupakan refleksi subjektif pengguna, tidak pernah diberi label klinis, dan tidak dibagikan ke pihak kampus maupun pengguna lain.
+
+## Teknologi yang Digunakan
+
+<p>
+  <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/React-149ECA?style=flat-square&logo=react&logoColor=white" alt="React" />
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tailwind%20CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/Supabase-3FCF8E?style=flat-square&logo=supabase&logoColor=white" alt="Supabase" />
+  <img src="https://img.shields.io/badge/PostgreSQL%20RLS-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL RLS" />
+  <img src="https://img.shields.io/badge/Recharts-355B49?style=flat-square" alt="Recharts" />
+</p>
+
+Dibangun sebagai aplikasi web full-stack menggunakan **Next.js App Router**, **React**, **TypeScript**, dan **Tailwind CSS** dengan komponen **shadcn/ui**. Autentikasi, penyimpanan data, dan isolasi data per pengguna (*Row Level Security*) dikelola di **Supabase (PostgreSQL)**, didukung validasi **Zod**, konversi zona waktu **date-fns-tz**, serta visualisasi **Recharts**.
+
+<p><sub>Seluruh data demo dan tangkapan layar presentasi menggunakan akun sintetis tanpa data pribadi nyata.</sub></p>

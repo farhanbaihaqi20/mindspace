@@ -1,12 +1,12 @@
-import { logoutAction } from "@/lib/auth/actions";
 import { Pill } from "@/components/ui/pill";
-import { LogoutButton } from "@/components/layout/logout-button";
+import { UserMenu } from "@/components/layout/user-menu";
 
 type HeaderProps = {
   dateLabel?: string;
   timezoneLabel?: string;
   userName?: string;
   userInitials?: string;
+  userEmail?: string;
   compactDateLabel?: string;
   mode?: "student" | "content-manager";
   showLogout?: boolean;
@@ -17,6 +17,7 @@ export function Header({
   timezoneLabel = "",
   userName = "Mahasiswa",
   userInitials = "MS",
+  userEmail,
   compactDateLabel = "",
   mode = "student",
   showLogout = true,
@@ -36,21 +37,14 @@ export function Header({
         <div className="flex items-center justify-end gap-2">
           {isContentManager ? (
             <Pill variant="tint">Akses Check-in Pribadi: Diblokir</Pill>
-          ) : (
-            <div className="flex h-11 items-center gap-2 px-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-tint text-[12px] leading-4 font-medium text-primary">
-                {userInitials}
-              </div>
-              <span className="text-[14px] leading-5 font-medium text-ink">
-                {userName}
-              </span>
-            </div>
-          )}
-          {showLogout ? (
-            <form action={logoutAction}>
-              <LogoutButton mode="full" />
-            </form>
           ) : null}
+          <UserMenu
+            userName={userName}
+            userInitials={userInitials}
+            userEmail={userEmail}
+            mode={mode}
+            showLogout={showLogout}
+          />
         </div>
       </div>
 
@@ -67,14 +61,14 @@ export function Header({
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border bg-tint text-[12px] leading-4 font-medium text-primary">
-            {isContentManager ? "CM" : userInitials}
-          </div>
-          {showLogout ? (
-            <form action={logoutAction}>
-              <LogoutButton mode="icon" />
-            </form>
-          ) : null}
+          <UserMenu
+            userName={userName}
+            userInitials={userInitials}
+            userEmail={userEmail}
+            mode={mode}
+            showLogout={showLogout}
+            compact
+          />
         </div>
       </div>
     </header>
