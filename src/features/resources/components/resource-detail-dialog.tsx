@@ -17,6 +17,19 @@ type ResourceDetailDialogProps = {
   onClose: () => void;
 };
 
+function getSafeExternalUrl(rawUrl: string | null): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Detail artikel Resource Center (FR-RES-02): isi artikel, owner/sumber,
  * tanggal verifikasi, dan tautan resmi hanya bila benar-benar terisi.
@@ -27,6 +40,7 @@ export function ResourceDetailDialog({
   onClose,
 }: ResourceDetailDialogProps) {
   const { containerRef, handleBackdropMouseDown } = useDialogBehavior(onClose);
+  const safeOfficialUrl = getSafeExternalUrl(resource.official_url);
   const paragraphs = resource.body
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.trim())
@@ -87,11 +101,11 @@ export function ResourceDetailDialog({
               {formatVerifiedDateLabel(resource.verified_at, timezone)}
             </p>
           ) : null}
-          {resource.official_url ? (
+          {safeOfficialUrl ? (
             <a
-              href={resource.official_url}
+              href={safeOfficialUrl}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-[14px] leading-5 font-medium text-primary underline-offset-4 hover:underline"
             >
               Buka tautan resmi
